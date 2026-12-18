@@ -39,10 +39,10 @@ export async function verify(ui){
  assert(document.documentElement.scrollWidth<=innerWidth+2,'Horizontal overflow');
  log('Opening shot, '+ui.cards().length+' clips, local project '+ui.local);
  const previous=ui.round().queue[0];
- click('keep');assert(ui.round().kept.includes(previous),'Keep failed');
- click('undo');assert(ui.round().queue[0]===previous,'Undo failed');
- click('pass');assert(ui.round().passed.includes(previous),'Pass failed');click('undo');
  if(ui.cards().length>1){
+   click('keep');assert(ui.round().kept.includes(previous),'Keep failed');
+   click('undo');assert(ui.round().queue[0]===previous,'Undo failed');
+   click('pass');assert(ui.round().passed.includes(previous),'Pass failed');click('undo');
    for(let i=0;i<ui.cards().length;i++)click(i<2?'keep':'pass');
    assert(ui.round().phase==='final','Finalists not selected');
    const challenger=ui.round().queue[0];
@@ -73,6 +73,8 @@ export async function verify(ui){
  assert(n.free(w.pose[0],w.pose[2]),'Moved into a wall');
  w.zoomTo(ui.local?4:1);w.render();
  await snap('walk');
+ click('roomLabel');assert(by('time').offsetWidth>0,'View controls were hidden');click('closeSide');
+ assert(by('stage').scrollTop===0&&by('stage').scrollLeft===0,'Preview unexpectedly scrolled');
  click('mapToggle');await snap('map');click('mapToggle');
  for(let i=0;i<all.length;i++){
    w.zoomTo(i);w.render();

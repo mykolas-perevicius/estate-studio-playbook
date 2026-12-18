@@ -42,6 +42,7 @@ function indirect(mat,uniforms){
     uniform highp sampler3D lightField;
     uniform vec3 fieldStart, fieldSize;
     uniform float daylight, amber, bluehour;
+    uniform vec4 estateGates[4],estateGateHeight;
   `+shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 uvw=(roomPos+roomNormal*.095-fieldStart)/fieldSize;
     if(min(uvw.x,min(uvw.y,uvw.z))>0.0 && max(uvw.x,max(uvw.y,uvw.z))<1.0){
@@ -55,7 +56,23 @@ function indirect(mat,uniforms){
       vec3 n=normalize(roomNormal);
       float ceiling=.98+.17*n.y;
       vec3 diffuseBounce=fill*diffuseColor.rgb*ceiling;
-      outgoingLight=(outgoingLight-totalEmissiveRadiance+diffuseBounce)*occlusion+totalEmissiveRadiance;
+      // Approximate an area reflection at the registered apertures. A broad
+      // reflection lobe works on timber even when the glass is off screen.
+      vec3 ray=reflect(normalize(roomPos-cameraPosition),n);
+      float glint=0.;
+      if(ray.z<-.02 && n.y>.35 && roomPos.y<1.5){
+        for(int j=0;j<4;j++){
+          vec4 rect=estateGates[j];
+          float d=(rect.y-roomPos.z)/ray.z;
+          if(d<0.||rect.z<=0.)continue;
+          vec2 at=roomPos.xy+ray.xy*d-vec2(rect.x,rect.w);
+          vec2 edge=abs(at)-vec2(rect.z,estateGateHeight[j]);
+          float spread=.06+roughnessFactor*d*.51;
+          glint+=1.-smoothstep(-spread,spread,max(edge.x,edge.y));
+        }
+      }
+      vec3 sheen=glint*max(0.,1.-roughnessFactor)*(.025+probe.r*.53)*daylightTint*daylight;
+      outgoingLight=(outgoingLight-totalEmissiveRadiance+diffuseBounce+sheen)*occlusion+totalEmissiveRadiance;
     }else{
       outgoingLight+=diffuseColor.rgb*(vec3(.024,.052,.10)+daylight*mix(vec3(1.06,1.21,1.34),vec3(1.35,1.06,.78),amber)+bluehour*vec3(.10,.20,.35));
     }
@@ -83,7 +100,10 @@ export async function loadModel(scene,k,progress){
  const field=new T.Data3DTexture(new Uint8Array(binary,v.start,v.size.reduce((n,i)=>n*i,4)),...v.size);
  field.format=T.RGBAFormat;field.type=T.UnsignedByteType;field.unpackAlignment=1;
  field.minFilter=field.magFilter=T.LinearFilter;field.needsUpdate=true;
+ const gates=Array.from({length:4},(_,i)=>data.windows?.[i]||[0,0,0,0,0]);
+ const motion=[];
  const uniforms={lightField:{value:field},fieldStart:{value:new T.Vector3(...v.origin)},
+   estateGates:{value:gates.map(w=>new T.Vector4(...w.slice(0,4)))},estateGateHeight:{value:new T.Vector4(...gates.map(w=>w[4]))},
    fieldSize:{value:new T.Vector3(...v.size).multiplyScalar(v.step)},daylight:{value:1},amber:{value:0},bluehour:{value:0}};
  progress('Matching finishes…');
  for(const m of Object.values(data.materials)){
@@ -105,7 +125,7 @@ export async function loadModel(scene,k,progress){
      let map=assets.get(spec.tex)||null;
      if(['oak','wood','linen','stone'].includes(id)&&!map)map=k.surface(id==='stone'?'marble':id==='oak'?'wood':id);
      if(id==='plate')tint.setScalar(1);
-     if(map&&id==='oak'){tint.g*=1.19;tint.b*=1.68;tint.r*=.89;}
+     if(map&&id==='oak'){tint.g*=.98;tint.b*=1.48;tint.r*=.74;}
      if(map&&id==='linen')tint.multiplyScalar(.96);
      if(foliage&&map)tint.setScalar(.84);
      if(alpha)tint.set('#c3e0e3');
@@ -129,13 +149,39 @@ export async function loadModel(scene,k,progress){
    piece.receiveShadow=true;piece.castShadow=!mat.transparent;
    if(mat.transparent)piece.userData.pass=true;
    if(!roots[g.channel])roots[g.channel]=k.group(scene);
-   roots[g.channel].add(piece);
+   if(g.parts?.length){
+     const all=geo.index.array;
+     const mask=new Uint8Array(all.length);
+     for(const part of g.parts){
+       const chunks=[];
+       for(const [start,length] of part.ranges){
+         if(start<0||start+length>all.length||length%3)throw Error('Incorrect furniture ranges.');
+         mask.fill(1,start,start+length);
+         chunks.push(all.subarray(start,start+length));
+       }
+       const detail=new T.BufferGeometry();
+       for(const attr of ['position','normal','uv'])detail.setAttribute(attr,geo.getAttribute(attr));
+       const idx=new all.constructor(chunks.reduce((n,x)=>n+x.length,0));let cursor=0;
+       for(const chunk of chunks){idx.set(chunk,cursor);cursor+=chunk.length;}
+       detail.setIndex(new T.BufferAttribute(idx,1));
+       const pivot=new T.Group(),point=new T.Vector3(...(part.pivot||[0,0,0]));
+       const child=new T.Mesh(detail,mat);child.scale.copy(piece.scale);child.position.copy(piece.position).sub(point);
+       child.castShadow=piece.castShadow;child.receiveShadow=true;pivot.position.copy(point);pivot.add(child);
+       roots[g.channel].add(pivot);motion.push({pivot,part});
+     }
+     const leftover=all.filter((v,i)=>!mask[i]);
+     if(leftover.length){geo.setIndex(new T.BufferAttribute(leftover,1));roots[g.channel].add(piece);}
+   }else roots[g.channel].add(piece);
    if(++count%70===0)await new Promise(done=>requestAnimationFrame(done));
  }
  const nav=new Navigation(data.nav,new Uint8Array(binary,data.nav.start,data.nav.shape[0]*data.nav.shape[1]));
  return {nav,roots,slots:data.slots,views:data.views,path:data.path,
   update(s,h,env){
    uniforms.daylight.value=env.day;uniforms.amber.value=env.gold;uniforms.bluehour.value=env.blue;
+   for(const {part,pivot} of motion){
+     if(part.action==='hour')pivot.rotation.x=-(h-part.origin)*Math.PI/6;
+     if(part.action==='deciduous')pivot.visible=s!==3;
+   }
    if(roots.growing)roots.growing.visible=s!==3;
    if(roots.canopy)roots.canopy.visible=s!==3;
    for(const {mat,tint,id,emit,light,foliage} of surfaces){

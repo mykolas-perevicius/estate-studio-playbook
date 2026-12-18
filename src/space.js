@@ -43,6 +43,8 @@ export class Space {
    this.pointer=new T.Vector2();this.ray=new T.Raycaster();
    this.items=new Map();this.pose=[0,1.54,1,0,0];this.time=0;this.dirty=true;this.clock=0;this.shadows=true;
    this.walking=false;this.guide=false;this.dress={};
+   this.reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   this.velocity=[0,0];this.stride=0;this.bob=0;
  }
  async init(saved,progress){
    this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,stencil:false,powerPreference:'high-performance'});
@@ -173,6 +175,7 @@ export class Space {
  }
  guided(on){
    this.guide=on;this.goal=[];this.guideAt=0;this.hooks.guide(on);
+   this.velocity=[0,0];this.bob=0;
    if(!on&&this.walking&&this.model){
     const q=this.model.nav.near(this.pose[0],this.pose[2],1);
     if(q){this.pose[0]=q[0];this.pose[2]=q[1];}
@@ -185,7 +188,7 @@ export class Space {
    if(!path.length){this.hooks.message('No clear route here. Choose an open area.');return;}
    this.goal=path;
  }
- halt(){this.held.clear();this.goal=[];this.thumb=[0,0];this.drag=null;this.hooks.stick(0,0);}
+ halt(){this.held.clear();this.goal=[];this.thumb=[0,0];this.drag=null;this.velocity=[0,0];this.bob=0;this.hooks.stick(0,0);}
  tick(dt){
    if(!this.walking)return;
    this.clock+=dt;
@@ -202,17 +205,30 @@ export class Space {
     let x=k('KeyD')-k('KeyA')+this.thumb[0],z=k('KeyW')-k('KeyS')+k('ArrowUp')-k('ArrowDown')+this.thumb[1];
     const turn=(k('ArrowRight')-k('ArrowLeft'))*dt*71;
     if(turn){p[3]+=turn;this.dirty=true;}
-    const length=Math.max(1,Math.hypot(x,z)),pace=(k('ShiftLeft')?2.22:1.37)*dt;
-    if(x||z){
-     this.goal=[];
-     const a=p[3]*DEG;
-     const moved=this.model.nav.step(p[0],p[2],pace*(x*Math.cos(a)+z*Math.sin(a))/length,
-       pace*(x*Math.sin(a)-z*Math.cos(a))/length);
+    const length=Math.max(1,Math.hypot(x,z)),speed=k('ShiftLeft')?2.22:1.37;
+    const decay=this.reduce?1:1-Math.exp(-dt*(x||z?10.5:18));
+    this.velocity[0]=mix(this.velocity[0],x*speed/length,decay);
+    this.velocity[1]=mix(this.velocity[1],z*speed/length,decay);
+    const movedFrom=[p[0],p[2]];
+    if(Math.hypot(...this.velocity)>.012){
+     this.goal=[];const a=p[3]*DEG;
+     const [side,fwd]=this.velocity;
+     const moved=this.model.nav.step(p[0],p[2],dt*(side*Math.cos(a)+fwd*Math.sin(a)),dt*(side*Math.sin(a)-fwd*Math.cos(a)));
      p[0]=moved[0];p[2]=moved[1];this.dirty=true;
     }else if(this.goal.length){
-     const q=this.goal[0],d=Math.hypot(q[0]-p[0],q[1]-p[2]),v=Math.min(1,pace/(d||1));
+     const q=this.goal[0],d=Math.hypot(q[0]-p[0],q[1]-p[2]);
+     const pace=dt*(this.goal.length===1?Math.min(speed,Math.max(.24,d*3.2)):speed);
+     const v=Math.min(1,pace/(d||1));
      p[0]=mix(p[0],q[0],v);p[2]=mix(p[2],q[1],v);
-     if(d<pace+.001)this.goal.shift();this.dirty=true;
+     if(v===1||d<.0001)this.goal.shift();this.dirty=true;
+    }
+    if(!this.reduce){
+     const distance=Math.hypot(p[0]-movedFrom[0],p[2]-movedFrom[1]);
+     this.stride+=distance*9.2;
+     if(distance>.0001||Math.abs(this.bob)>.00001){
+       this.bob=mix(this.bob,distance>.0001?.009*Math.sin(this.stride):0,1-Math.exp(-dt*17));
+       this.dirty=true;
+     }
     }
    }
    if(this.dirty)this.updateRoom();
@@ -317,7 +333,7 @@ export class Space {
  }
  render(){
    if(!this.dirty||this.w<2||this.h<2)return;
-   const p=this.pose;this.camera.position.set(p[0],p[1],p[2]);
+   const p=this.pose;this.camera.position.set(p[0],p[1]+this.bob,p[2]);
    this.camera.rotation.set(DEG*p[4],-DEG*p[3],0,'YXZ');
    if(this.shadows)this.renderer.shadowMap.needsUpdate=true;
    this.renderer.info.reset();

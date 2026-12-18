@@ -101,7 +101,7 @@ function apply(next){
 function decide(yes){
  if(page!=='watch'||peek||!['first','final'].includes(round.phase))return;
  apply(vote(round,yes));
- if(round.phase==='winner')toast('Favorite saved');
+ if(round.phase==='winner')toast(group==='files'?'Favorite picked':'Favorite saved');
 }
 function undo(){
  if(!history.length)return;
@@ -172,7 +172,7 @@ function renderBallot(){
    }else{
      const winner=round.phase==='winner';
      area.append(html('h2','',winner?'Your favorite':'Nothing kept yet'),
-       html('p','',winner?'Your choice is saved on this device.':'You passed on every cut. Give them another look when you’re ready.'));
+       html('p','',winner?(group==='files'?'This selection stays in your current session.':'Your choice is saved on this device.'):'You passed on every cut. Give them another look when you’re ready.'));
      if(winner&&c.url&&!c.imported)area.append(button('Open movie',()=>openMovie(c),'solid','play'));
      area.append(button('New round',restart,winner?'soft':'solid'),button('Undo last choice',undo,'plain','undo'));
    }
@@ -649,6 +649,7 @@ function wire(){
  $('time').oninput=e=>{look.hour=+e.target.value;applyLight();};
  $('season').oninput=e=>{look.season=+e.target.value;applyLight();};
  on('goFilm',()=>switchPage('watch',{returning:true}));on('goWalk',()=>switchPage('walk'));
+ on('roomLabel',()=>{setSide(true);panelMode(true);});
  on('mapToggle',map);on('home',()=>{space.zoomTo(0);hideMap();});
  on('guide',()=>space.guided(!space.guide));
  on('furnish',()=>{if(doc.classList.contains('furnishing'))setSide(false);else if(space.items.has(furniture))chooseFurniture(furniture);else setSide(true);});
@@ -723,7 +724,9 @@ async function main(){
  if(typeof settings!=='object'||Array.isArray(settings))settings={};
  wire();theme(settings.theme==='day'?'day':'night');
  look={season:ix(settings.look?.season??1,4),hour:ix(settings.look?.hour??13,24),view:ix(settings.look?.view??data.firstView??1,data.views.length)};
- sliders();useGroup(['films','stories'].includes(settings.last)?settings.last:'clips');
+ sliders();
+ const opening=data.clips.length<2&&data.films.length?'films':'clips';
+ useGroup(['films','clips','stories'].includes(settings.last)?settings.last:opening);
  switchPage('watch');requestAnimationFrame(tick);
  if(window.estateAutomatedCheck&&host){
    const fail=e=>host.postMessage('fail:'+(e.stack||e.message||String(e)));

@@ -51,7 +51,8 @@ nav i{margin-right:9px}
 nav .wide{white-space:pre}
 nav button.active,nav button.active:hover{background:var(--lift);color:var(--accent)}
 main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(318px,28.4vw,478px);gap:clamp(24px,3.6vw,74px);position:relative}
-#stage{position:relative;min-height:0;isolation:isolate;overflow:hidden;border-radius:var(--radius);background:#1c2320;color:#fffdf7}
+#stage{position:relative;min-height:0;isolation:isolate;overflow:hidden;overflow:clip;border-radius:var(--radius);background:#1c2320;color:#fffdf7}
+#stage.walk #bleed{display:none}
 #stage:fullscreen{border-radius:0;height:100dvh;width:100vw}
 #bleed,#film,#still,#world,#veil,#walking,#busy,#problem,#feedback{position:absolute;inset:0;width:100%;height:100%}
 #bleed{background-position:center;background-size:cover;transform:scale(1.13);filter:blur(40px) brightness(.44) saturate(.58);z-index:-1}
@@ -140,7 +141,8 @@ select{display:block;padding:12px 36px 12px 14px;width:100%;background-color:var
 #walking button,#mapPanel,#stick{pointer-events:auto}
 .walkBottom{position:absolute;bottom:20px;left:20px;display:flex;gap:8px;align-items:center}
 .walkBottom .glass{font-size:13px;border-radius:28px;height:41px}
-#roomLabel{position:absolute;left:20px;top:20px;padding:9px 15px;font-size:14px;border-radius:25px}
+#roomLabel{position:absolute;left:20px;top:20px;padding:9px 15px;font-size:14px;border-radius:25px;max-width:calc(100% - 88px);white-space:normal}
+#roomLabel:after{content:"";display:block;flex:none;width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin-left:4px}
 #helpWalk{position:absolute;bottom:20px;right:20px;padding:11px 16px;font-size:12px;border-radius:24px}
 #hoverItem{position:absolute;pointer-events:none;padding:6px 11px;font-size:12px;border-radius:8px}
 #mapPanel{position:absolute;left:20px;bottom:78px;padding:11px;border-radius:14px;display:flex;flex-direction:column;gap:5px;background:#12201ceb}
