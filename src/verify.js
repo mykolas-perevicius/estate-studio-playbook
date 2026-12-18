@@ -108,10 +108,43 @@ export async function verify(ui){
  assert(document.documentElement.scrollWidth<=innerWidth+3,'Mobile overflow');
  tab('walk');await waitMedia();click('furnish');await snap('mobile-walk');
  click('closeSide');await size('1000x670');tab('watch');await waitMedia();await snap('compact');
+ log('Compact watch overflow '+Math.max(0,by('side').scrollHeight-by('side').clientHeight));
+ tab('light');await waitMedia();await snap('compact-light');
+ assert(by('goFilm').getBoundingClientRect().bottom<=by('side').getBoundingClientRect().bottom+1,'Return button clipped');
+ log('Compact light overflow '+Math.max(0,by('side').scrollHeight-by('side').clientHeight));
+ click('goFilm');await waitMedia();
  const saved=await ui.flush();
  if(ui.local){
     const project=await (await fetch('./api/project')).json();
     assert(project.settings?.look?.hour===13&&project.settings?.look?.season===1,'Choice did not persist');
+    const stories=project.stories||[];
+    if(stories.length){
+      await size('1300x824');
+      for(const story of stories){
+        click('library');await until(()=>by('drawer').open,'updated library');
+        const row=[...by('drawerContent').querySelectorAll('button.item')].find(b=>
+          b.querySelector('span')?.firstChild?.textContent===story.title&&b.querySelector('small')?.textContent.includes('0:10'));
+        assert(row,'Missing edit in the library');
+        row.click();await waitMedia();ui.pause();
+        assert(Math.abs(by('film').duration-story.duration)<.001&&by('film').videoWidth===story.width,'Wrong edit loaded');
+        for(const part of story.parts){
+          ui.seek(part.start+.3);
+          await until(()=>!by('film').seeking&&by('tagText').textContent.startsWith(part.name+' · '),'chapter label');
+        }
+        if(story.default)await snap('edit');
+      }
+      const pick=stories.find(x=>x.default)?.parts?.at(-1);
+      if(pick&&Number.isFinite(pick.sceneAt)){
+        const stop=project.views.findIndex(v=>v.at>=pick.sceneAt&&v.at<pick.sceneAt+2.5);
+        if(stop>=0){
+          tab('light');room(stop);input('season',pick.season);input('time',pick.hour);
+          await waitMedia();assert(!by('matchCut').hidden,'No shot available');
+          click('matchCut');await waitMedia();
+          assert(by('film').currentTime>=pick.start&&by('film').currentTime<pick.start+2.5,'Wrong room on return');
+        }
+      }
+      log(stories.length+' edits, chapter timing and light links passed');
+    }
  }
  log('Compact layout and persisted choices passed');
  assert(accessible.every(Boolean),'One or more camera positions are disconnected');

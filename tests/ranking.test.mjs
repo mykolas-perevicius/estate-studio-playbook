@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {begin,vote,current,valid,focus,favorite} from '../src/ranking.js';
+import {begin,vote,current,valid,focus,favorite,extend} from '../src/ranking.js';
 const ids=['a','b','c','d','e','f','g','h'];
 test('All first-round voting patterns converge, including all keep and all pass',()=>{
  for(let count=1;count<=ids.length;count++){
@@ -29,4 +29,24 @@ test('Selecting a later shot cannot introduce an unrecognized candidate',()=>{
  assert.equal(current(reordered),'g');assert.equal(current(d),'b');
  assert.equal(favorite(d,'x'),d);assert(!valid(d,ids.slice(0,-1)));
  assert.equal(favorite(d,'c').winner,'c');
+});
+test('Newly delivered clips join an open round and its undo history',()=>{
+ const older=['a','b','c'],first=begin(older,'b'),kept=vote(first,true);
+ const updated=extend(kept,ids);
+ assert(valid(updated,ids));assert.deepEqual(updated.kept,['b']);
+ assert.deepEqual(updated.queue,['a','c','d','e','f','g','h']);
+ assert.equal(current(focus(updated,'h')),'h');
+ assert.deepEqual(extend(first,ids).queue,['b','a','c','d','e','f','g','h']);
+ assert.deepEqual(kept.queue,['a','c']);
+ assert.equal(extend(updated,older),null);
+ assert.equal(extend(null,older),null);
+});
+test('A new delivery leaves a favorite in place and reopens incomplete rounds',()=>{
+ const d=begin(['a','b']);
+ const none=vote(vote(d,false),false),finalists=vote(vote(d,true),true);
+ const win=vote(finalists,false);
+ for(const v of [none,finalists,win])assert(valid(extend(v,ids),ids));
+ assert.equal(current(extend(win,ids)),win.winner);
+ assert.equal(current(extend(finalists,ids)),'c');
+ assert.equal(current(extend(none,ids)),'c');
 });

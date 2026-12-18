@@ -250,6 +250,29 @@ html{scrollbar-width:thin;scrollbar-color:var(--line) var(--back)}
  .furnishing #options button{min-height:42px}
  .furnishing #object{margin:6px 0 10px}
 }
+#matchCut{grid-column:1/-1}
+@media(min-width:861px) and (max-height:800px){
+ #lightActions{grid-template-columns:1.1fr 1fr;gap:6px;margin-top:12px}
+ #lightActions button{padding:10px 6px;font-size:13px}
+ #lightActions #matchCut{padding:5px 2px}
+ #time,#season{margin-top:4px;height:27px}
+ .field,.furnishing .field{margin-top:13px}
+ .viewrow{margin-top:5px}
+ .kicker{margin-bottom:6px}
+ .metadata{gap:4px 9px;font-size:13px;margin-top:8px}
+ #editorNote,#notice{margin-top:9px;line-height:1.4}
+ #editTabs{margin:10px 0}
+ #object{margin:6px 0 10px}
+ #options button{min-height:41px}
+ [data-page=walk].furnishing #side{padding:3px 5px 3px 0}
+}
+@media(min-width:861px) and (max-height:690px){
+ #rating,#after{margin-top:11px;padding-top:10px}
+ #rating:has(#opponent[hidden]) #question{display:none}
+ #playlistHead{margin-top:9px}
+ #opponent{white-space:normal;text-align:left}
+ .tile{max-height:50px}
+}
 @media(max-width:350px){
  body{padding:0 10px}#brand span{font-size:19px}#brand svg{width:21px}#brand{gap:5px}
  nav button{font-size:12px;padding:7px 4px}nav i{margin-right:4px}

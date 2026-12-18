@@ -4,7 +4,8 @@ import {readRoom} from './import-room.js';
 import {choices} from './atelier.js';
 import {demoViews} from './demo.js';
 import {demoShots,clock,seasonNames} from './daylight.js';
-import {begin,valid,current,focus,favorite,vote,standing} from './ranking.js';
+import {begin,extend,current,focus,favorite,vote,standing} from './ranking.js';
+import {chapterAt,lightAt,movieAt} from './cues.js';
 import {icon,setIcons} from './icons.js';
 
 const doc=document.documentElement;
@@ -66,6 +67,7 @@ function saveRound(){
  else{settings[group]=entry;settings.last=group;remember();}
 }
 function useGroup(key){
+ if(key==='stories'&&!data.stories?.length)key='clips';
  if(key==='films'&&!data.films.length)key='clips';
  cards=key==='files'?imported:key==='films'?data.films:key==='stories'&&data.stories?.length?data.stories:data.clips;
  if(!cards.length){cards=data.films;key='films';}
@@ -73,25 +75,17 @@ function useGroup(key){
  group=key;
  const ids=cards.map(c=>c.id),entry=(group==='files'?tempState:settings[group])||{};
  const start=cards.find(c=>c.hour===settings.look?.hour&&c.season===settings.look?.season&&c.kind!=='film')?.id||cards.find(c=>c.default)?.id;
- if(valid(entry.round,ids)){
-   round=entry.round;history=(entry.history||[]).filter(x=>valid(x,ids));
- }else{
-   const old=entry.round,known=old?.all;
-   if(Array.isArray(known)&&known.every(k=>ids.includes(k))&&valid(old,known)){
-     if(old.phase==='winner')round={...old,all:ids};
-     else if(old.phase==='final')round={...old,phase:'first',champ:null,all:ids,queue:ids.filter(k=>!known.includes(k))};
-     else round={...old,phase:'first',all:ids,queue:old.queue.concat(ids.filter(k=>!known.includes(k)))};
-   }else round=begin(ids,old?.winner||start);
-   history=[];
- }
+ const restored=extend(entry.round,ids);
+ round=restored||begin(ids,entry.round?.winner||start);
+ history=restored?(entry.history||[]).map(x=>extend(x,ids)).filter(Boolean):[];
  selected=cards.find(c=>c.id===current(round))||cards[0];peek=false;
 }
 function choice(id){return cards.find(c=>c.id===id);}
-function select(id,force=false){
+function select(id,force=false,start=0){
  if(!choice(id))return;
  if(round.queue.includes(id)&&round.phase!=='winner')round=focus(round,id);
  selected=choice(id);peek=force||id!==current(round);saveRound();
- switchPage('watch',{fromChoice:true});
+ switchPage('watch',{fromChoice:true,start});
 }
 function apply(next){
  if(next===round)return;
@@ -192,7 +186,7 @@ function position(){
  const v=videoMode?film.currentTime:time;
  const d=videoMode?(Number.isFinite(film.duration)?film.duration:duration):duration;
  if(cut?.parts&&page==='watch'){
-    const part=cut.parts.filter(p=>p.start<=v).at(-1);
+    const part=chapterAt(cut,v);
     if(part)text('tagText',part.name+' · '+clock(part.hour));
  }
  text('elapsed',fmt(v));text('duration',d<5?d.toFixed(1)+' s':fmt(d));
@@ -411,9 +405,10 @@ async function showLight(){
  show('problem',false);show('tag',true);stage.classList.toggle('portrait',local);
  show('film',false);show('world',!local);show('walking',false);show('transport',false);
  photoMode=local;videoMode=false;
- const matching=data.clips.find(c=>c.hour===hour&&c.season===season);
+ const matching=movieAt(data,look);
  show('matchCut',!!matching);
- $('matchCut').onclick=matching?()=>{if(group!=='clips')useGroup('clips');select(matching.id);}:null;
+ if(matching)action('matchCut','playback',matching.near?'Watch this view in motion':'Watch this light');
+ $('matchCut').onclick=matching?()=>{if(group!==matching.key)useGroup(matching.key);select(matching.id,false,matching.time);}:null;
  if(local){
    const src=data.stills?.[season]?.[view]?.[hour];
    if(!src){show('still',false);notify(new Error('No rendered image for this combination yet.'));return;}
@@ -447,14 +442,7 @@ function switchPage(next,options={}){
  if(next!==page){show('toast',false);clearTimeout(noticeTimer);}
  if(page==='watch'&&next!=='watch'){
    pausedAt=videoMode?film.currentTime:time;watched=pausedAt;
-   if(!settings.look&&lastShot){
-     if(Number.isInteger(lastShot.season))look.season=lastShot.season;
-     if(Number.isInteger(lastShot.hour))look.hour=lastShot.hour;
-     if(lastShot.kind==='film'){
-      let best=Infinity;
-      data.views.forEach((v,i)=>{const d=Math.abs(v.frame/60-pausedAt);if(d<best){best=d;look.view=i;}});
-     }
-   }
+   if(!settings.look&&lastShot)Object.assign(look,lightAt(lastShot,pausedAt,data.views)||{});
  }
  if(page==='walk'&&next==='light'){look.view=viewId;commitLook();}
  pause();space?.halt();if(space?.guide)space.guided(false);setSide(false);
@@ -479,7 +467,7 @@ function switchPage(next,options={}){
    (group==='files'&&isWatch?'Local files · No upload':data.model?'Local model · Live 3D':'Fictional home · Live 3D'));
  if(isWatch){
    keyText([['↑','Keep'],['↓','Pass'],['U','Undo'],['Space','Play']]);
-   watchClip(options.returning?watched:0,options.returning?false:!reduce);
+   watchClip(options.returning?watched:options.start||0,options.returning?false:!reduce);
  }else if(isWalk){
    keyText([['W A S D','Move'],['Drag','Look'],['M','Map'],['Esc','Back']]);walk();
  }else{
@@ -517,6 +505,17 @@ async function refreshMovies(){
  try{
     const latest=await json('./api/project');
     for(const field of ['clips','films','stories'])if(latest[field])data[field]=latest[field];
+    if(group!=='files'&&data[group]?.length){
+      const fresh=data[group],ids=fresh.map(c=>c.id);
+      const updated=extend(round,ids);
+      if(updated){
+        round=updated;cards=fresh;selected=choice(selected.id)||choice(current(round));
+        history=history.map(x=>extend(x,ids)).filter(Boolean);
+        peek=selected.id!==current(round);
+        if(page==='watch')renderBallot();
+        if(page==='light')showLight();
+      }
+    }
  }catch{toast('The local project is unavailable. Reopen Estate Studio to reconnect.');}
 }
 function showLibrary(only=null){

@@ -19,6 +19,17 @@ export function valid(d,ids){
   return !d.champ&&deckKey(keys)===deckKey(ids);
 }
 export function current(d){return d.winner||d.queue[0]||d.all[0];}
+// An open window may receive new takes partway through a round.
+// Existing votes and a completed favorite belong to the viewer.
+export function extend(d,ids){
+  if(valid(d,ids))return d;
+  if(!Array.isArray(d?.all)||!valid(d,d.all)||d.all.some(k=>!ids.includes(k)))return null;
+  const fresh=ids.filter(k=>!d.all.includes(k));
+  if(!fresh.length)return null;
+  if(d.phase==='winner')return {...d,all:[...ids]};
+  const queue=d.phase==='first'?d.queue.concat(fresh):fresh;
+  return {...d,phase:'first',champ:null,all:[...ids],queue};
+}
 export function focus(d,id){
   if(!d.queue.includes(id))return d;
   return {...d,queue:[id,...d.queue.filter(k=>k!==id)]};

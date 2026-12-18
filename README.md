@@ -2,23 +2,28 @@
 
 # Estate Studio
 
-**Which version of this room would you want to walk into?**
+**See the same room at sunrise and after dark. Pick a favorite, walk inside and try a different sofa.**
 
 [Open the demo](https://mykolas-perevicius.github.io/estate-studio-playbook/) · [Download the offline viewer](https://github.com/mykolas-perevicius/estate-studio-playbook/releases/latest/download/Estate-Studio.html) · [Get the production prompt](MEGA_PROMPT.md)
 
-[![The Estate Studio film picker showing the original Cedar House sample](art/watch.png)](https://mykolas-perevicius.github.io/estate-studio-playbook/)
+<a href="https://mykolas-perevicius.github.io/estate-studio-playbook/">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="art/watch.png">
+    <img width="1024" src="art/Cedar-House.webp" alt="Estate Studio in action. A viewer keeps a shot, changes the season and time, walks into the living room and tries three sofas in the fictional Cedar House.">
+  </picture>
+</a>
+
+*A 15-second tour of the controls. [View a still](art/watch.png) or [try the room yourself](https://mykolas-perevicius.github.io/estate-studio-playbook/).*
 
 </div>
 
-Look at the same room early in the morning and just after sunset. Trade a low linen sofa for an olive one. Walk to the window. Keep the shots you like and run the finalists against each other.
-
-Estate Studio is an MIT-licensed viewer and production playbook for architectural visualization. The demo opens on **Cedar House**, an invented apartment built entirely in code. You can also open videos or a Blender model from your device.
+Estate Studio is a free, MIT-licensed viewer and production playbook for people who make property tours. Bring a few renders to a review, let someone choose the light they like, then show them how the space feels from the door. You can start with your own videos, a Blender model or **Cedar House**, an invented apartment built entirely in code.
 
 ## Try it in a minute
 
-1. **Watch.** Press ↑ to keep a cut and ↓ to pass. Undo with U. Keep more than one and your shortlist goes to a final round.
-2. **Light & seasons.** Pick a viewpoint. Compare summer and winter at 5 p.m., then move the clock past sunset. The sky, sun, trees and lamps change together.
-3. **Walk through.** Drag to turn, click a clear floor area to walk or use W A S D. Tap a sofa or table to try another design. Use the map to cross the apartment, or start the guided walk.
+1. In **Watch**, press ↑ to keep a cut and ↓ to pass. Undo with U. Keep more than one and your shortlist goes to a final round.
+2. Open **Light & seasons**. Compare summer and winter at 5 p.m., then move the clock past sunset. The sky, sun, trees and lamps change together.
+3. Choose **Walk through**. Drag to turn, click a clear floor area to walk or use W A S D. Tap a sofa or table to try another design. Use the map to cross the apartment, or start the guided walk.
 
 | Winter night | A different layout |
 | :---: | :---: |

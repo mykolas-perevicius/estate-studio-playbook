@@ -16,7 +16,8 @@ npm start
 The development viewer serves just the built HTML on loopback. Rebuild and refresh after a change. On Windows, the optional native shell uses the same HTML. See the [README](README.md).
 
 - `src/main.js` owns the review state and controls. Keep the first interaction simple.
-- `src/ranking.js` implements an immutable ballot. Keep all-pass, all-keep and undo paths working.
+- `src/ranking.js` implements an immutable ballot. Keep all-pass, all-keep, undo and late arrivals working.
+- `src/cues.js` relates chapter positions to the source camera clock. Test both sides of a cut and a film with no chapter data.
 - `src/space.js` owns camera movement, pointer picking and substitutions. `src/navigation.js` implements the clearance mask and route search.
 - `src/demo.js`, `src/atelier.js` and `src/daylight.js` build the invented home, fixtures, furniture and light.
 - `src/import-room.js` reads a self-contained Blender export. Reject external references. `src/model.js` is an optional adapter for a locally hosted, preprocessed scene with baked lighting.
