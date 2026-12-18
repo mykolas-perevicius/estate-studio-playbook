@@ -1,0 +1,12 @@
+{
+  "name":"estate-studio",
+  "version":"1.0.0",
+  "description":"A local-first film picker and interactive room study",
+  "license":"MIT",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=20"},
+  "scripts":{"build":"node scripts/build.mjs","test":"node --test tests/*.test.mjs","start":"node scripts/serve.mjs"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.25.12"}
+}

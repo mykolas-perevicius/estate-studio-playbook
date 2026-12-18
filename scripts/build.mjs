@@ -1,0 +1,17 @@
+import {build} from 'esbuild';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+process.chdir(fileURLToPath(new URL('..',import.meta.url)));
+const result=await build({entryPoints:['src/main.js'],bundle:true,write:false,minify:true,format:'iife',target:'es2020',legalComments:'inline'});
+const read=path=>readFile(path,'utf8');
+const html=await read('src/page.html');
+const css=await read('src/style.css');
+const code=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+const license=await read('node_modules/three/LICENSE');
+const file=html.replace('<!-- styles -->',()=>'<style>'+css+'</style>').replace('<!-- app -->',()=>'<script>/*!\\n'.replace('\\n','\n')+license+'*/\n'+code+'</script>');
+if(!file.includes('data-source="demo"')||file.includes('<!-- app -->'))throw Error('Incomplete page');
+await mkdir('dist',{recursive:true});
+await writeFile('dist/index.html',file);
+await writeFile('dist/THIRD-PARTY.txt',license);
+console.log('Estate Studio · '+Math.round(Buffer.byteLength(file)/1024)+' KB · '+createHash('sha256').update(file).digest('hex'));

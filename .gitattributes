@@ -5,3 +5,4 @@
 *.mp4 binary
 *.woff2 binary
 *.gif binary
+docs/index.html -diff -text linguist-generated=true
