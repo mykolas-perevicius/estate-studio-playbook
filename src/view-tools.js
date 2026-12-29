@@ -1,4 +1,5 @@
 import {comparison} from './compare.js';
+import {shareURL} from './view-link.js';
 import {seasonNames,clock} from './daylight.js';
 
 export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFrame}){
@@ -8,7 +9,7 @@ export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFram
  row.hidden=hint.hidden=true;
  const compare=button('Compare',toggle,'plain');
  compare.id='compare';
- const actions=[];
+ const actions=[['Share this view',share]];
  row.append(compare,...actions.map(([label,run])=>button(label,run,'plain')));
  document.getElementById('editTabs').before(row,hint);
 
@@ -29,8 +30,24 @@ export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFram
   compare.textContent='Close';
   compare.setAttribute('aria-label','Close comparison');
   compare.setAttribute('aria-pressed','true');
-  hint.textContent='Left stays at '+seasonNames[state.season]+' · '+clock(state.hour)+'. Edit the right side.';
+  hint.textContent='Left stays at '+seasonNames[state.season]+' · '+clock(state.hour)+'. Edit and share the right side.';
   hint.hidden=false;
+ }
+ function share(){
+  const state=current();
+  if(!state)return;
+  const link=shareURL(location,state),field=document.createElement('input');
+  field.readOnly=true;field.value=link;field.setAttribute('aria-label','View link');
+  field.style.minWidth='0';
+  field.onfocus=()=>field.select();
+  const note=document.createElement('p');
+  note.textContent=link.startsWith('#')?'Append this fragment to your copy of the offline page.':'Open this link to see the same Cedar House view.';
+  const copy=button('Copy link',async()=>{
+   try{await navigator.clipboard.writeText(link);copy.textContent='Copied';}
+   catch{field.select();note.textContent='Copy the selected link.';}
+  },'solid');
+  sheet('Share this view',[note,field,copy]);
+  field.focus();
  }
  return {
   page(enabled){if(!enabled)close();row.hidden=!enabled;},

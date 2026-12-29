@@ -1,4 +1,5 @@
 import {viewTools} from './view-tools.js';
+import {readView} from './view-link.js';
 import {addVideos} from './videos.js';
 import {Space} from './space.js';
 import {verify} from './verify.js';
@@ -48,6 +49,19 @@ function currentView(){
  const light=page==='watch'?{season:cut.season,hour:cut.hour,view:1}:look;
  return {...light,view:page==='walk'?viewId:light.view,walk:page==='walk',pose,dress:{...space.dress},world:space};
 }
+function restoreView(){
+ if(data!==sample)return;
+ const shared=readView(location.hash);
+ if(!shared)return;
+ const {season,hour,view,dress,walk,pose}=shared;
+ closeDialog(false);tools?.page(false);
+ if(space?.model)space.setDress(dress);
+ edits=[];settings.dress=dress;
+ settings.look=look={season,hour,view};
+ switchPage(walk?'walk':'light',{pose});
+ return true;
+}
+
 function toast(msg){
  text('toast',msg);show('toast',true);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>show('toast',false),3100);
 }
@@ -749,7 +763,8 @@ async function main(){
  sliders();
  const opening=data.clips.length<2&&data.films.length?'films':'clips';
  useGroup(['films','clips','stories'].includes(settings.last)?settings.last:opening);
- switchPage('watch');
+ if(data===sample)window.addEventListener('hashchange',restoreView);
+ if(!restoreView())switchPage('watch');
  requestAnimationFrame(tick);
  if(window.estateAutomatedCheck&&host){
    const fail=e=>host.postMessage('fail:'+(e.stack||e.message||String(e)));
