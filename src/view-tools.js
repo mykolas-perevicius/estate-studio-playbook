@@ -55,11 +55,11 @@ export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFram
   if(!state)return;
   const world=state.world,source=world.renderer.domElement;
   // Read the WebGL buffer synchronously, before the browser clears it.
-  world.dirty=true;world.render();
+  if(!world.tour){world.dirty=true;world.render();}
   const picture=document.createElement('canvas');
   picture.width=source.width;picture.height=source.height;
   const ctx=picture.getContext('2d');
-  ctx.drawImage(source,0,0);
+  if(world.tour)world.tour.copy(ctx);else ctx.drawImage(source,0,0);
   split?.composite(ctx);
   picture.toBlob(blob=>{
    if(!blob){toast('Could not save the picture.');return;}

@@ -19,6 +19,7 @@ export function referencePass(world,reference,draw){
 }
 
 export function comparison(stage,world,reference){
+ world.endTour?.();
  const layer=document.createElement('div');
  layer.id='comparison';
  layer.innerHTML='<canvas hidden></canvas><span></span><input type="range" min="0" max="100" value="50" aria-label="Compare, percentage of starting view">';
@@ -38,7 +39,7 @@ export function comparison(stage,world,reference){
  };
  slider.oninput();
  stage.append(layer);
- let last;
+ let last,shadow,generation;
  world.wetReference=reference.season!==1;
  world.reference=draw=>{
   const different=world.lightKey!==reference.season+':'+reference.hour||
@@ -48,13 +49,26 @@ export function comparison(stage,world,reference){
   const source=world.renderer.domElement;
   const key=[reference.season===1?0:world.weatherTime,world.generation,...world.pose,world.bob,world.camera.fov,source.width,source.height].join(',');
   if(key===last)return;
-  referencePass(world,reference,()=>{
-   draw();
-   if(canvas.width!==source.width)canvas.width=source.width;
-   if(canvas.height!==source.height)canvas.height=source.height;
-   canvas.getContext('2d').drawImage(source,0,0);
-   last=key;
-  });
+  // The pinned sun and furniture share one shadow map across camera moves.
+  const sun=world.rig?.sun,original=sun?.shadow,dirty=world.shadows;
+  if(sun){
+   if(!shadow||generation!==world.generation){
+    shadow=original.clone();generation=world.generation;
+   }
+   sun.shadow=shadow;
+  }
+  try{
+   referencePass(world,reference,()=>{
+    world.shadows=!shadow?.map;
+    draw();
+    if(canvas.width!==source.width)canvas.width=source.width;
+    if(canvas.height!==source.height)canvas.height=source.height;
+    canvas.getContext('2d').drawImage(source,0,0);
+    last=key;
+   });
+  }finally{
+   if(sun){sun.shadow=original;world.shadows=dirty;}
+  }
  };
  slider.focus({preventScroll:true});
  return {
@@ -64,6 +78,7 @@ export function comparison(stage,world,reference){
    if(w)ctx.drawImage(canvas,0,0,w,canvas.height,0,0,w,canvas.height);
   },
   close(){
+   if(generation===world.generation)shadow?.dispose();
    world.reference=null;world.wetReference=false;
    layer.remove();
    canvas.width=canvas.height=0;

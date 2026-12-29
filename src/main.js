@@ -1,3 +1,4 @@
+import {warmOpening} from './motion.js';
 import {validHour,skyState} from './season.js';
 import {viewTools} from './view-tools.js';
 import {readView} from './view-link.js';
@@ -243,7 +244,13 @@ function toggle(){if((videoMode&&!film.paused)||playing)pause();else play();}
 function setTime(t){
  const value=clamp(t,0,duration-.0001);
  if(videoMode)film.currentTime=value;
- else{time=value;if(space?.model)space.clip(time/duration);}
+ else{
+  time=value;
+  if(space?.model){
+   if(space.tour)text('tagText',cut.badge||'Live 3D · Sample tour');
+   space.endTour();space.clip(time/duration);
+  }
+ }
  position();
 }
 function veil(c){
@@ -252,7 +259,7 @@ function veil(c){
 }
 async function watchClip(start=0,autoplay=!reduce){
  const id=++mediaKey;
- pause();show('problem',false);loader('Opening clip…');
+ pause();space?.endTour();show('problem',false);loader('Opening clip…');
  selected=selected||choice(current(round));cut=selected;lastShot=cut;
  videoMode=!!cut.url;photoMode=false;
  stage.classList.add('film');stage.classList.remove('walk');stage.classList.toggle('portrait',videoMode);
@@ -278,6 +285,7 @@ async function watchClip(start=0,autoplay=!reduce){
  }else{
    film.removeAttribute('src');film.removeAttribute('poster');film.load();
    try{
+     if(data===sample&&cut===demoShots[0])warmOpening();
      const w=await ensureSpace();if(id!==mediaKey)return;
      w.mode(false);w.lighting(cut.season,cut.hour);w.clip(time/duration);
      w.render();loader('');if(autoplay)play();
@@ -756,16 +764,21 @@ function tick(now){
  const elapsed=then?now-then:0;then=now;
  const dt=Math.min(.055,Math.max(0,elapsed/1000));
  if(page==='watch'){
-   if(!videoMode&&playing&&space?.model){time=(time+dt*speed)%duration;space.clip(time/duration);}
+   if(!videoMode&&playing&&space?.model&&dt){time=(time+dt*speed)%duration;space.clip(time/duration);}
    if(cut&&(videoMode?!film.paused:playing))position();
  }
  if(space?.model&&!videoMode&&!photoMode&&space.el.clientWidth){
-   space.tick(dt,page!=='watch'||playing);space.adapt(elapsed);space.render();
+   space.tick(dt,page!=='watch'||playing);
+   const before=space.tour;
+   space.adapt(elapsed,page==='watch'&&playing?time/duration:null);
+   if(page==='watch'&&before!==space.tour)text('tagText',space.tour?'Sample tour · Stills':cut.badge||'Live 3D · Sample tour');
+   space.render();
  }
  requestAnimationFrame(tick);
 }
 async function main(){
  data=local?await json('./api/project'):sample;
+ if(data===sample)demoShots.forEach((cut,i)=>thumbs.set(cut.id,CEDAR_PREVIEWS[i]));
  if(local){
     settings=data.settings||{};durable=JSON.parse(JSON.stringify(settings));
     setInterval(()=>fetch('./api/ping',{cache:'no-store'}).catch(()=>{}),35000);

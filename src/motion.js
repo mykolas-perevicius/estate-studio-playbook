@@ -1,127 +1,117 @@
-import * as T from 'three';
-
-// Only count consecutive rendered frames. Idle time and background tabs must
-// not lower quality. Once motion stops the full scene replaces the proxy.
+// Compare the cost of consecutive frames with the 24 fps budget. Test
+// at lower resolutions before switching to a short sequence of stills.
 export function governor(){
  let level=0,count=0,total=0;
  return ms=>{
   if(ms<=0){count=total=0;return level;}
   total+=ms;count++;
-  if(count>=10||ms>160){
-   if(total/count>32)level=Math.min(3,level+(ms>160?2:1));
+  if(ms>250&&level>0)return level=3;
+  if(count>=8||ms>125){
+   if(total/count>1000/24&&level<3)level++;
    count=total=0;
   }
   return level;
  };
 }
 
-// Record transforms before mesh batching. The moving view uses the same
-// architecture and furniture with fewer curved faces and one material.
-const plane=new T.PlaneGeometry(),cube=new T.BoxGeometry(),round=new T.IcosahedronGeometry(1,0),column=new T.CylinderGeometry(1,1,1,8);
-export function record(group){
- const parts=[];
- group.updateWorldMatrix(true,true);
- group.traverse(o=>{
-  if(!o.isMesh||o.material.transparent||o.isInstancedMesh)return;
-  const g=o.geometry,p=g.parameters,m=o.matrixWorld.clone();
-  let geometry=cube;
-  if(g.type==='RoundedBoxGeometry'||g.type==='BoxGeometry'){
-   m.scale(new T.Vector3(p.width,p.height,p.depth));
-  }else if(g.type==='CylinderGeometry'){
-   const r=Math.max(p.radiusTop,p.radiusBottom);
-   if(r<.018)return;
-   geometry=column;m.scale(new T.Vector3(r,p.height,r));
-  }else if(g.type==='SphereGeometry')geometry=round;
-  else if(g.type==='PlaneGeometry'){geometry=plane;m.scale(new T.Vector3(p.width,p.height,1));}
-  else return;
-  parts.push({geometry,m,material:o.material});
- });
- return parts;
+export function scale(level,dpr){
+ return dpr*[1,.9,.8,1][level];
 }
-function bake(parts,material){
- const positions=[],colors=[],normals=[];
- const v=new T.Vector3(),normal=new T.Matrix3();
- for(const {geometry:g,m,material:paint} of parts){
-  normal.getNormalMatrix(m);
-  const c=paint.color;
-  for(let i=0;i<(g.index||g.attributes.position).count;i++){
-   const j=g.index?g.index.getX(i):i;
-   v.fromBufferAttribute(g.attributes.position,j).applyMatrix4(m);
-   positions.push(v.x,v.y,v.z);
-   v.fromBufferAttribute(g.attributes.normal,j).applyNormalMatrix(normal);
-   normals.push(v.x,v.y,v.z);
-   colors.push(c.r,c.g,c.b,paint.emissive?.r||0);
+
+export function transition(position,last,loop){
+ const start=Math.min(last,Math.floor(position));
+ const next=start===last?(loop?0:last):start+1;
+ const t=Math.max(0,Math.min(1,(position-start-.75)*4));
+ return [start,next,t*t*(3-2*t)];
+}
+
+// The four default poses were rendered at a wider vertical field of view.
+// Crop the same perspective to the current aspect. A different layout,
+// light, camera or denser screen always gets a freshly rendered frame.
+let opening;
+export function warmOpening(){
+ if(opening)return;
+ opening=CEDAR_OPENING.map(url=>{
+  const image=new Image();
+  image.src=url;
+  return image;
+ });
+}
+export function crop(fov,aspect,width,height){
+ const h=800*Math.tan(fov*Math.PI/360)/Math.tan(62*Math.PI/360),w=h*aspect;
+ if(w>960||h>800||w<width*.8||h<height*.8)return;
+ return [(960-w)/2,(800-h)/2,w,h];
+}
+function baked(world,index,ctx){
+ if(world.walking||world.lightKey!=='1:13'||Object.values(world.dress).some(v=>v!==0))return false;
+ const image=opening?.[index],{width,height}=ctx.canvas;
+ const rect=crop(world.camera.fov,world.camera.aspect,width,height);
+ if(!rect||!image?.complete||!image.naturalWidth)return false;
+ ctx.imageSmoothingQuality='high';
+ ctx.drawImage(image,...rect,0,0,width,height);
+ return true;
+}
+
+// Only the opacity changes between stops. Sample the same lit WebGL
+// scene, including post-processing, at native resolution. Bound storage
+// even on a long walk and release it on navigation or layout changes.
+export class StillTour {
+ constructor(world){
+  this.world=world;
+  this.frames=new Map();
+  world.el.dataset.tour='stills';
+ }
+ frame(index,pose){
+  const w=this.world;
+  let frame=this.frames.get(index);
+  if(frame)this.frames.delete(index);
+  else{
+   const source=w.renderer.domElement;
+   if(this.frames.size>=Math.min(4,Math.max(2,Math.floor(8000000/(source.width*source.height))))){
+    const oldest=this.frames.keys().next().value;
+    frame=this.frames.get(oldest);this.frames.delete(oldest);
+   }else{
+    frame=document.createElement('canvas');
+    frame.width=source.width;frame.height=source.height;
+    frame.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    w.el.append(frame);
+   }
+   const ctx=frame.getContext('2d',{alpha:false});
+   frame.pose=pose(index);
+   if(!baked(w,index,ctx)){
+    w.pose=frame.pose;w.dirty=true;w.render();
+    ctx.drawImage(source,0,0);
+   }
   }
+  this.frames.set(index,frame);
+  return frame;
  }
- const geometry=new T.BufferGeometry();
- for(const [key,data,n] of [['position',positions,3],['normal',normals,3],['tint',colors,4]])
-  geometry.setAttribute(key,new T.Float32BufferAttribute(data,n));
- return new T.Mesh(geometry,material);
-}
-export function motionScene(world){
- const scene=new T.Scene(),items=new Map(),uniforms={sun:{value:new T.Vector3()},light:{value:1},lamp:{value:0}};
- const material=new T.ShaderMaterial({
-  uniforms,
-  vertexShader:`
-   attribute vec4 tint;
-   varying vec3 pos,base;
-   uniform float light,lamp;
-   uniform vec3 sun;
-   void main(){
-    pos=position;
-    float diffuse=.51+.22*normal.y+.23*max(dot(normal,sun),0.);
-    base=tint.rgb*diffuse*mix(vec3(.14,.12,.11),vec3(1.),light)+lamp*tint.w*vec3(1.,.6,.28);
-    gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
-   }`,
-  fragmentShader:`
-   varying vec3 pos,base;
-   uniform float lamp;
-   uniform vec3 sun;
-   void main(){
-    vec3 ray=pos+sun*((pos.z+3.9)/max(.01,-sun.z));
-    float windowLight=float(sun.y>0.&&sun.z<0.&&ray.y>.32&&ray.y<2.8&&
-      ((ray.x> -4.16&&ray.x<.553)||(ray.x>5.055&&ray.x<8.28)));
-    float pool=lamp/(.7+length(pos-vec3(-1.88,1.5,-3.)));
-    vec3 c=base*(1.+windowLight*.75)+pool*vec3(.5,.25,.08);
-    gl_FragColor=vec4(sqrt(max(c,vec3(0.))),1.);
-   }`
- });
- for(const parts of world.shell)scene.add(bake(parts,material));
- const grove=world.model.grove;
- const crowns=[];
- for(let i=0;i<grove.count;i+=228){
-  const m=new T.Matrix4();
-  m.makeScale(.79,.57,.79).setPosition(new T.Vector3().fromArray(grove.instanceMatrix.array,16*i+12));
-  crowns.push({geometry:round,m,material:grove.material});
+ show(position,last,loop,pose){
+  const [a,b,mix]=transition(position,last,loop);
+  const fade=this.world.reduce?0:mix;
+  const left=this.frame(a,pose);
+  // Prepare the next camera while this one is stationary, before the fade.
+  const prepare=position-a>.10&&!this.frames.has(b);
+  const other=a!==b&&(fade||prepare)?this.frame(b,pose):null;
+  const right=fade?other:null;
+  for(const frame of this.frames.values()){
+   frame.hidden=frame!==left&&frame!==right;
+   if(!frame.hidden){
+    frame.style.zIndex=frame===left?'0':'1';
+    frame.style.opacity=frame===left?'1':String(fade);
+   }
+  }
+  this.world.pose=[...(right&&fade>=.5?right:left).pose];
+  this.left=left;this.right=right;this.fade=fade;
+  this.world.dirty=false;
  }
- const leaves=bake(crowns,material);
- scene.add(leaves);
- const cloud=world.model.precipitation.cloud.clone();
- scene.add(cloud);
- return {
-  draw(){
-   for(const obj of items.values())obj.visible=false;
-   for(const [id,index] of Object.entries(world.dress)){
-    if(index==='off')continue;
-    const parts=world.items.get(id).variants.get(index).userData.parts;
-    if(!items.has(parts)){
-     const obj=bake(parts,material);scene.add(obj);items.set(parts,obj);
-    }
-    items.get(parts).visible=true;
-   }
-   leaves.visible=grove.visible;
-   if(leaves.visible&&leaves.userData.season!==world.lightKey[0]){
-    const tint=leaves.geometry.attributes.tint,c=grove.material.color;
-    for(let i=0;i<tint.count;i++)tint.setXYZ(i,c.r,c.g,c.b);
-    tint.needsUpdate=true;
-    leaves.userData.season=world.lightKey[0];
-   }
-   cloud.visible=world.model.precipitation.cloud.visible;
-   scene.background=world.scene.background;
-   uniforms.sun.value.fromArray(world.env.direction);
-   uniforms.light.value=world.env.day;uniforms.lamp.value=world.env.lamps;
-   world.renderer.render(scene,world.camera);
-  },
-  dispose(){for(const child of scene.children)if(child!==cloud)child.geometry.dispose();material.dispose();}
- };
+ copy(ctx){
+  ctx.drawImage(this.left,0,0);
+  if(this.right){ctx.globalAlpha=this.fade;ctx.drawImage(this.right,0,0);ctx.globalAlpha=1;}
+ }
+ dispose(){
+  for(const frame of this.frames.values()){frame.remove();frame.width=frame.height=0;}
+  this.frames.clear();
+  delete this.world.el.dataset.tour;
+ }
 }

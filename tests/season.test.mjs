@@ -46,12 +46,16 @@ test('Three five-second holds occur at stable poses in path order',()=>{
  }
  assert.equal(guidedFrame(63,last).at,last);
 });
-test('Motion governor ignores idle frames and detects intermittent stalls',()=>{
+test('The governor keeps a 24 fps tour live and falls back after sustained misses',()=>{
  const step=governor();
- for(let i=0;i<60;i++)assert.equal(step(17),0);
- for(let i=0;i<9;i++)step(42);
+ for(let i=0;i<80;i++)assert.equal(step(1000/24),0);
+ for(let i=0;i<6;i++)step(55);
  assert.equal(step(0),0);
- for(let i=0;i<10;i++)step(i%2?50:25);
- assert.equal(step(16),1);
- assert.equal(step(180),3);
+ for(let level=1;level<=3;level++){
+  for(let i=0;i<8;i++)step(i%2?36:56);
+  assert.equal(step(0),level);
+ }
+ const cold=governor();
+ assert.equal(cold(280),1);
+ assert.equal(cold(280),3);
 });
