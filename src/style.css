@@ -58,7 +58,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(
 #bleed{background-position:center;background-size:cover;transform:scale(1.13);filter:blur(40px) brightness(.44) saturate(.58);z-index:-1}
 #film,#still{object-fit:contain;display:block;user-select:none}
 #still{pointer-events:none}
-#world canvas{display:block;outline:none;touch-action:none}
+#world canvas{display:block;outline:none;touch-action:pan-y pinch-zoom}
+#stage.walk #world canvas{touch-action:none}
 #stage.walk #world{cursor:grab;touch-action:none}
 #stage.walk #world:active{cursor:grabbing}
 #stage.walk #world.target{cursor:pointer}
