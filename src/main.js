@@ -40,9 +40,13 @@ const thumbs=new Map();
 function toast(msg){
  text('toast',msg);show('toast',true);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>show('toast',false),3100);
 }
-function loader(msg){text('busyText',msg);show('busy',!!msg);}
+function syncVoting(){
+ const blocked=!$('busy').hidden||!$('problem').hidden;
+ for(const b of document.querySelectorAll('#pass,#keep,#winner,#peekFavorite'))b.disabled=blocked;
+}
+function loader(msg){text('busyText',msg);show('busy',!!msg);syncVoting();}
 function notify(err){
- loader('');show('problem',true);
+ show('problem',true);loader('');
  text('problemTitle',videoMode?'Movie unavailable':'Preview unavailable');
  text('problemReason',err?.message||String(err));
  show('external',local&&!!cut?.url&&!cut?.imported);
@@ -94,7 +98,7 @@ function apply(next){
  round=next;selected=choice(current(round));peek=false;saveRound();watchClip();
 }
 function decide(yes){
- if(page!=='watch'||peek||!['first','final'].includes(round.phase))return;
+ if(page!=='watch'||$('keep').disabled||peek||!['first','final'].includes(round.phase))return;
  apply(vote(round,yes));
  if(round.phase==='winner')toast(group==='files'?'Favorite picked':'Favorite saved');
 }
@@ -162,7 +166,9 @@ function renderBallot(){
  }else{
    const area=$('after');area.replaceChildren();
    if(peek){
-     area.append(html('h2','',standing(round,c.id)),button('Make favorite',()=>apply(favorite(round,c.id)),'solid','star'),
+     const pick=button('Make favorite',()=>apply(favorite(round,c.id)),'solid','star');
+    pick.id='peekFavorite';
+    area.append(html('h2','',standing(round,c.id)),pick,
        button(round.phase==='winner'?'Show favorite':'Return to voting',()=>select(current(round)),'soft','undo'));
    }else{
      const winner=round.phase==='winner';
@@ -172,6 +178,7 @@ function renderBallot(){
      area.append(button('New round',restart,winner?'soft':'solid'),button('Undo last choice',undo,'plain','undo'));
    }
  }
+ syncVoting();
  text('notice',c.note||(!local&&!c.imported?'Live camera study of a fictional home. Add your own videos in the library.':''));
  drawRail();
 }
