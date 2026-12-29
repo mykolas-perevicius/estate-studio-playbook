@@ -1,0 +1,18 @@
+:root{
+ --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+ --left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)
+}
+body{padding-top:var(--top);padding-bottom:var(--bottom);padding-left:max(var(--pad),var(--left));padding-right:max(var(--pad),var(--right))}
+@media(max-width:860px){
+ body{--pad:16px}
+ [data-page=walk] main{height:calc(100dvh - 126px - var(--top) - var(--bottom))}
+}
+@media(max-width:350px){body{--pad:10px}}
+#toast{bottom:calc(22px + var(--bottom))}
+#drawer{max-height:min(86dvh,calc(100dvh - var(--top) - var(--bottom) - 16px));max-width:calc(100vw - var(--left) - var(--right) - 12px)}
+#stage:fullscreen :is(#walking,#transport){padding-bottom:var(--bottom)}
+#stage:fullscreen #walking{inset:var(--top) var(--right) var(--bottom) var(--left);width:auto;height:auto}
+#stage:fullscreen #expand{top:calc(12px + var(--top));right:calc(12px + var(--right))}
+#stage:fullscreen #transport{padding:32px calc(12px + var(--right)) calc(12px + var(--bottom)) calc(12px + var(--left))}
+#walkNote{position:absolute;top:100px;left:12px;max-width:calc(100% - 24px);padding:8px 12px;font-size:14px}
+#drawerContent .picture{max-width:100%;max-height:48dvh;justify-self:center;-webkit-touch-callout:default}

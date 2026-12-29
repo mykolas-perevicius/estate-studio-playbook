@@ -1,3 +1,4 @@
+import {offerPicture} from './picture.js';
 import {comparison} from './compare.js';
 import {shareURL} from './view-link.js';
 import {seasonNames,clock} from './daylight.js';
@@ -62,9 +63,7 @@ export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFram
   split?.composite(ctx);
   picture.toBlob(blob=>{
    if(!blob){toast('Could not save the picture.');return;}
-   const a=document.createElement('a');
-   a.download='cedar-house.png';a.href=URL.createObjectURL(blob);
-   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+   offerPicture(blob,{button,sheet});
   },'image/png');
  }
  return {
