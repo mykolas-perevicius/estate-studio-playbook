@@ -267,9 +267,10 @@ function schedulePosters(){
    c.getContext('2d').drawImage(renderer.domElement,(w-228*ratio)*.5,(h-160*ratio)*.5,228*ratio,160*ratio,0,0,228,160);
    thumbs.set(other.id,c.toDataURL('image/jpeg',.88));drawRail();
    space.lighting(selected.season,selected.hour);space.clip(time/duration);space.render();
-   requestAnimationFrame(draw);
+   setTimeout(()=>requestAnimationFrame(draw),250);
  };
- requestAnimationFrame(draw);
+ // Give the first preview a paint before rendering other cuts.
+ requestAnimationFrame(()=>setTimeout(draw,500));
 }
 function hideMap(){show('mapPanel',false);show('stick',true);}
 function panelMode(lighting){
