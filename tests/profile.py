@@ -1,4 +1,6 @@
 """Measure a full guided walk on the local build with software WebGL and 4x CPU slowdown."""
+from bisect import bisect_right
+from itertools import groupby
 import json
 import os
 from statistics import mean, quantiles
@@ -48,6 +50,15 @@ try:
             if values:
                 print(label,len(values),'intervals',round(1000/mean(values),2),'fps',
                       'p95 ms',round(quantiles(values,n=100)[94],2),'worst ms',round(max(values),2))
+        # Restrict rolling windows to uninterrupted motion between captions.
+        windows=[]
+        for paused,group in groupby(samples,key=lambda row:bool(row[3])):
+            if paused:
+                continue
+            times=[row[0] for row in group if row[2]]
+            windows.extend(bisect_right(times,t+1000)-i-1 for i,t in enumerate(times)
+                           if t+1000<=times[-1])
+        print('Minimum frames in a moving second',min(windows))
         if os.getenv('FRAME_LOG'):
             with open(os.environ['FRAME_LOG'],'w') as f:
                 json.dump(samples,f)

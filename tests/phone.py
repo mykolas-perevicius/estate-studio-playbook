@@ -1,4 +1,5 @@
 """Run after npm run build with Playwright and an X display on Linux."""
+import base64
 import os
 from pathlib import Path
 import subprocess
@@ -11,6 +12,25 @@ assert path.stat().st_size < 900_000
 assert 'console.warn' in path.read_text()
 url = 'http://127.0.0.1:'+os.getenv('PORT','4173')+'/'
 errors = []
+
+
+def check_picture(page):
+    # A PNG read from WebGL can succeed even when the compositor is blank.
+    page.bring_to_front()
+    page.evaluate("scrollTo(0,0)")
+    page.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+    png = page.locator('#world').screenshot()
+    contrast = page.evaluate("""async encoded=>{
+      const img=new Image();
+      img.src='data:image/png;base64,'+encoded;
+      await img.decode();
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img,0,0,100,100);
+      const data=ctx.getImageData(20,25,60,50).data;
+      const red=data.filter((_,i)=>i%4===0);
+      return Math.max(...red)-Math.min(...red);
+    }""",base64.b64encode(png).decode())
+    assert contrast>20, f'Blank still in {engine} (contrast {contrast})'
 
 
 def run(pw):
@@ -37,6 +57,7 @@ def run(pw):
     page.wait_for_selector('#busy', state='hidden')
     assert page.evaluate('[innerWidth,innerHeight]') == [402, 874]
     print(engine, browser.version, 'touch viewport ready')
+    check_picture(page)
     tap = page.tap
     tap('#compare')
     tap('#seasons button:last-child')
@@ -83,6 +104,7 @@ def run(pw):
     page.wait_for_function("document.querySelector('#toast').textContent==='Preview restored.'")
     page.wait_for_function("!document.querySelector('#world canvas').getContext('webgl2').isContextLost()")
     assert not errors, errors[:2]
+    check_picture(page)
     print('graphics recovered')
     page.evaluate("""()=>{
       window.link=()=>{

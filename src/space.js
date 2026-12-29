@@ -50,7 +50,10 @@ export class Space {
  }
  get reduce(){return this.motionPreference.matches;}
  async init(saved,progress){
-   this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,stencil:false,powerPreference:'high-performance'});
+   // The detailed pass already multisamples. Skip duplicate MSAA on touch
+   // Chromium only: WebKit can present an empty still without canvas MSAA.
+   const touchChromium=matchMedia('(pointer:coarse)').matches&&navigator.vendor==='Google Inc.';
+   this.renderer=new T.WebGLRenderer({antialias:!touchChromium,alpha:false,stencil:false,powerPreference:'high-performance'});
    const renderer=this.renderer;
    renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
    this.generation=0;this.level=0;this.quality=0;this.govern=governor();
