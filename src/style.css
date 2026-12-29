@@ -285,4 +285,5 @@ html{scrollbar-width:thin;scrollbar-color:var(--line) var(--back)}
  .walkBottom{gap:4px;left:7px;bottom:8px}
  .walkBottom .glass:not(.round){padding:6px 8px;font-size:11px}
 }
+@media(pointer:coarse){#helpWalk{display:block;top:62px;bottom:auto;left:12px;right:auto;max-width:calc(100% - 24px);padding:8px 10px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
