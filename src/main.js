@@ -1,3 +1,4 @@
+import {viewTools} from './view-tools.js';
 import {addVideos} from './videos.js';
 import {Space} from './space.js';
 import {verify} from './verify.js';
@@ -36,7 +37,17 @@ let durable={};
 let furniture='sofa',edits=[],imported=[],group='clips',tempState={},lastShot,viewId=0,watched=0,pausedAt=0;
 let restoreAfterDialog=false;
 const thumbs=new Map();
-
+let tools;
+function ensureTools(){
+ if(data===sample&&!tools)tools=viewTools({stage,button,sheet,closeDialog,toast,current:currentView,
+  fromFrame:pose=>switchPage('light',{pose,fromFrame:true})});
+}
+function currentView(){
+ if(data!==sample||videoMode||!space?.model||!$('busy').hidden||!$('problem').hidden)return;
+ const pose=[...space.pose];pose[1]+=space.bob;
+ const light=page==='watch'?{season:cut.season,hour:cut.hour,view:1}:look;
+ return {...light,view:page==='walk'?viewId:light.view,walk:page==='walk',pose,dress:{...space.dress},world:space};
+}
 function toast(msg){
  text('toast',msg);show('toast',true);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>show('toast',false),3100);
 }
@@ -397,7 +408,7 @@ function syncSliders(){
 }
 function applyLight(){
  syncSliders();commitLook();
- if(page==='light')showLight();
+ if(page==='light')showLight(data===sample&&space?.pose?[...space.pose]:undefined);
  if(page==='walk'&&space?.model)space.lighting(look.season,look.hour);
 }
 function fitStill(){
@@ -406,7 +417,7 @@ function fitStill(){
  const w=Math.min(stage.clientWidth,stage.clientHeight*aspect);
  Object.assign($('still').style,{width:w+'px',height:w/aspect+'px',objectFit:'cover',margin:'auto'});
 }
-async function showLight(){
+async function showLight(pose){
  const token=++mediaKey;const {view,season,hour}=cloneLook();
  const v=data.views[view];
  $('view').value=view;
@@ -432,17 +443,18 @@ async function showLight(){
  }else{
    try{
     const w=await ensureSpace();if(token!==mediaKey)return;
-    w.mode(false);w.lighting(season,hour);w.zoomTo(view);w.render();loader('');
+    w.mode(false);w.lighting(season,hour);w.zoomTo(view);if(pose)w.pose=pose;w.render();loader('');
    }catch(e){if(token===mediaKey)notify(e);}
  }
 }
-async function walk(){
+async function walk(pose){
  const token=++mediaKey;videoMode=false;photoMode=false;
  show('film',false);show('world',true);show('still',false);show('tag',false);show('walking',false);show('transport',false);
  stage.classList.remove('portrait');
  try{
   const w=await ensureSpace();if(token!==mediaKey)return;
   w.mode(true);w.lighting(look.season,look.hour);w.zoomTo(look.view);
+  if(pose){w.pose=pose;w.updateRoom(true);}
   w.render();show('walking',true);hideMap();drawFurniture();loader('');
  }catch(e){if(token===mediaKey)notify(e);}
 }
@@ -451,11 +463,14 @@ function switchPage(next,options={}){
  if(next!==page){show('toast',false);clearTimeout(noticeTimer);}
  if(page==='watch'&&next!=='watch'){
    pausedAt=videoMode?film.currentTime:time;watched=pausedAt;
-   if(!settings.look&&lastShot)Object.assign(look,lightAt(lastShot,pausedAt,data.views)||{});
+  if(options.fromFrame)Object.assign(look,{season:cut.season,hour:cut.hour,view:1});
+  else if(!settings.look&&lastShot)Object.assign(look,lightAt(lastShot,pausedAt,data.views)||{});
  }
- if(page==='walk'&&next==='light'){look.view=viewId;commitLook();}
+ if(page==='walk'&&next==='light'&&!options.pose){look.view=viewId;commitLook();}
  pause();space?.halt();if(space?.guide)space.guided(false);setSide(false);
  page=next;doc.dataset.page=page;
+ if(page!=='watch')ensureTools();
+ tools?.page(data===sample&&page!=='watch');
  for(const b of document.querySelectorAll('nav button')){
    const active=b.dataset.page===page;b.classList.toggle('active',active);
    if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
@@ -478,9 +493,9 @@ function switchPage(next,options={}){
    keyText([['↑','Keep'],['↓','Pass'],['U','Undo'],['Space','Play']]);
    watchClip(options.returning?watched:options.start||0,options.returning?false:!reduce);
  }else if(isWalk){
-   keyText([['W A S D','Move'],['Drag','Look'],['M','Map'],['Esc','Back']]);walk();
+   keyText([['W A S D','Move'],['Drag','Look'],['M','Map'],['Esc','Back']]);walk(options.pose);
  }else{
-   keyText([['← →','Time'],['↑ ↓','Season'],['Esc','Back']]);showLight();
+   keyText([['← →','Time'],['↑ ↓','Season'],['Esc','Back']]);showLight(options.pose);
  }
  if(matchMedia('(max-width:860px)').matches)window.scrollTo(0,0);
 }
@@ -562,6 +577,8 @@ function menu(){
  list.push(button('Restart this round',()=>{closeDialog(false);switchPage('watch');restart();},'item','undo'));
  list.push(button('Controls & details',help,'item','help'));
  if(local)list.push(html('small','',data.credits||''));
+ ensureTools();
+ if(tools)list.unshift(...tools.menu());
  sheet('Studio',list);
 }
 function help(){
@@ -732,7 +749,8 @@ async function main(){
  sliders();
  const opening=data.clips.length<2&&data.films.length?'films':'clips';
  useGroup(['films','clips','stories'].includes(settings.last)?settings.last:opening);
- switchPage('watch');requestAnimationFrame(tick);
+ switchPage('watch');
+ requestAnimationFrame(tick);
  if(window.estateAutomatedCheck&&host){
    const fail=e=>host.postMessage('fail:'+(e.stack||e.message||String(e)));
    window.addEventListener('error',e=>fail(e.error||e.message));

@@ -333,6 +333,10 @@ export class Space {
  }
  render(){
    if(!this.dirty||this.w<2||this.h<2)return;
+   this.reference?.(()=>this.draw());
+   this.draw();
+ }
+ draw(){
    const p=this.pose;this.camera.position.set(p[0],p[1]+this.bob,p[2]);
    this.camera.rotation.set(DEG*p[4],-DEG*p[3],0,'YXZ');
    if(this.shadows)this.renderer.shadowMap.needsUpdate=true;

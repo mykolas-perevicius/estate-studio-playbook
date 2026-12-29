@@ -1,0 +1,8 @@
+#comparison,#comparison canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#comparison{z-index:2}
+#comparison canvas{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#comparison span{position:absolute;left:var(--split);height:100%;pointer-events:auto;touch-action:none;cursor:ew-resize;width:22px;transform:translateX(-50%)}
+#comparison span:after{content:"";display:block;height:100%;margin-left:50%;border-left:2px solid white;filter:drop-shadow(0 0 2px black)}
+#comparison input{position:absolute;top:50%;transform:translateY(-50%);left:-14px;width:calc(100% + 28px);height:44px;pointer-events:auto;touch-action:none;--rail:transparent;cursor:ew-resize}
+#comparison input::-webkit-slider-thumb{width:28px;height:28px;margin-top:-12px;border:2px solid var(--back)}
+#comparison input::-moz-range-thumb{width:24px;height:24px;border:2px solid var(--back)}
