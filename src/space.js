@@ -1,3 +1,5 @@
+import {governor,record,motionScene} from './motion.js';
+import {guidedFrame} from './guide.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -43,21 +45,31 @@ export class Space {
    this.pointer=new T.Vector2();this.ray=new T.Raycaster();
    this.items=new Map();this.pose=[0,1.54,1,0,0];this.time=0;this.dirty=true;this.clock=0;this.shadows=true;
    this.walking=false;this.guide=false;this.dress={};
-   this.reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+   this.motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
    this.velocity=[0,0];this.stride=0;this.bob=0;
  }
+ get reduce(){return this.motionPreference.matches;}
  async init(saved,progress){
    this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,stencil:false,powerPreference:'high-performance'});
    const renderer=this.renderer;
    renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
-   this.post=finish(renderer,this.camera);renderer.info.autoReset=false;
-   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+   this.generation=0;this.level=0;this.quality=0;this.govern=governor();
    renderer.domElement.setAttribute('aria-label','Interactive 3D interior');
    this.el.replaceChildren(renderer.domElement);
-   renderer.domElement.addEventListener('webglcontextlost',event=>{if(this.disposed)return;event.preventDefault();this.hooks.message('Graphics paused. Recovering the preview…');});
-   renderer.domElement.addEventListener('webglcontextrestored',()=>{this.dirty=true;this.shadows=true;});
+   renderer.domElement.addEventListener('webglcontextlost',event=>{if(this.disposed)return;event.preventDefault();this.lost=true;this.halt();this.hooks.message('Graphics paused. Recovering the preview…');});
+   renderer.domElement.addEventListener('webglcontextrestored',()=>{
+    if(this.disposed)return;
+    this.lost=false;this.generation++;
+    // Context loss already invalidated all GL objects, including the old
+    // render targets. Deleting them in the restored context is invalid.
+    this.rig.sun.shadow.map=null;
+    this.prepareGraphics();this.resume();
+    this.hooks.message('Preview restored.');
+   });
    this.k=atelier();
-   this.rig=lightRig(this.scene,this.local);
+   this.demo=!this.local&&!this.hooks.model;
+   this.rig=lightRig(this.scene,this.local,this.demo);
+   this.weatherTime=0;
    if(this.hooks.model){
      this.model=this.hooks.model;
      this.scene.add(this.model.root);
@@ -67,11 +79,11 @@ export class Space {
      this.model=await loadModel(this.scene,this.k,progress);
    }else{
      this.model=makeDemo(this.scene,this.k,this.rig);
-     this.scene.children.filter(o=>o.isGroup).forEach(combine);
+     const groups=this.scene.children.filter(o=>o.isGroup);
+     this.shell=groups.map(record);
+     groups.forEach(combine);
    }
-   const baker=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
-   this.roomLight=baker.fromScene(room,.04, .1,48);this.scene.environment=this.roomLight.texture;
-   baker.dispose();room.dispose();
+   this.prepareGraphics();
    this.scene.environmentIntensity=.19;
    for(const slot of this.model.slots){
      const base=this.model.roots?.[slot.id],variants=new Map();
@@ -84,11 +96,24 @@ export class Space {
    this.addInputs();this.resize();this.zoomTo(0);this.lighting(1,13);
    return this;
  }
+ prepareGraphics(){
+   const renderer=this.renderer;
+   this.post=finish(renderer,this.camera);renderer.info.autoReset=false;
+   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+   const baker=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
+   this.roomLight=baker.fromScene(room,.04, .1,48);this.scene.environment=this.roomLight.texture;
+   baker.dispose();room.dispose();
+ }
+ resume(){
+   if(!this.model||this.disposed||this.lost)return;
+   this.drew=false;this.w=0;this.resize();this.shadows=this.dirty=true;
+ }
  resize(){
    const w=Math.max(this.el.clientWidth,1),h=Math.max(this.el.clientHeight,1);
    if(this.w===w&&this.h===h)return;
    this.w=w;this.h=h;this.camera.aspect=w/h;
-   this.renderer.setPixelRatio(Math.max(.6,Math.min(1.75,window.devicePixelRatio||1,Math.sqrt(2600000/(w*h)))));
+   const ratio=Math.max(.6,Math.min(1.75,window.devicePixelRatio||1,Math.sqrt(2600000/(w*h))));
+   this.renderer.setPixelRatio([ratio,Math.min(1,ratio),.72,.48][this.quality]);
    this.renderer.setSize(w,h,false);
    this.renderer.domElement.style.width='100%';this.renderer.domElement.style.height='100%';
    this.camera.fov=this.walking?clamp(75-11*(w/h-1),56,87):clamp(73-15*w/h,47,80);
@@ -99,7 +124,9 @@ export class Space {
    const {slot,variants,base}=item;
    if(index!=='off'&&!(index===-1&&base)&&!(Number.isInteger(index)&&choices[slot.type][index]))index=base?-1:0;
    if(index!=='off'&&!variants.has(index)){
-     const object=buildItem(this.k,this.scene,slot,index);combine(object);
+     const object=buildItem(this.k,this.scene,slot,index);
+     if(this.demo)object.userData.parts=record(object);
+     combine(object);
      this.model.decorate?.(object);variants.set(index,object);
    }
    for(const [key,g] of variants){g.visible=index===key;g.userData.slot=id;}
@@ -122,7 +149,7 @@ export class Space {
  lighting(season,hour){
    const key=season+':'+hour;
    if(this.lightKey===key)return;
-   this.lightKey=key;const env=this.rig.update(season,hour);
+   this.lightKey=key;const env=this.env=this.rig.update(season,hour);
    this.model.update(season,hour,env);
    this.shadows=this.dirty=true;
    this.scene.environmentIntensity=(this.local?.096:.175)*env.day+.018;
@@ -174,6 +201,7 @@ export class Space {
    this.dirty=true;
  }
  guided(on){
+   this.guideSeconds=0;this.caption='';this.hooks.caption('');
    this.guide=on;this.goal=[];this.guideAt=0;this.hooks.guide(on);
    this.velocity=[0,0];this.bob=0;
    if(!on&&this.walking&&this.model){
@@ -189,14 +217,25 @@ export class Space {
    this.goal=path;
  }
  halt(){this.held.clear();this.goal=[];this.thumb=[0,0];this.drag=null;this.velocity=[0,0];this.bob=0;this.hooks.stick(0,0);}
- tick(dt){
+ tick(dt,animate=true){
+   const precipitation=this.demo&&(!this.lightKey.startsWith('1:')||this.wetReference);
+   if(precipitation&&animate&&!this.reduce&&(this.level<3||this.guide||this.dirty)){
+    this.weatherTime+=dt;
+    this.dirty=true;
+   }
    if(!this.walking)return;
    this.clock+=dt;
    const p=this.pose;
    if(this.guide){
      const a=this.model.path;
-     this.guideAt=Math.min(1,this.guideAt+dt/(this.local?60:29));
-     const f=this.guideAt*(a.length-1),i=Math.min(a.length-2,Math.floor(f));
+     this.guideSeconds+=dt;
+     const last=a.length-1;
+     const {at,caption}=this.demo?guidedFrame(this.guideSeconds,last):
+      {at:Math.min(1,this.guideSeconds/(this.local?60:29))*last,caption:''};
+     if(caption&&caption===this.caption)return;
+     this.caption=caption;this.hooks.caption(caption);
+     this.guideAt=at/last;
+     const f=at,i=Math.min(last-1,Math.floor(f));
      this.pose=lerpPose(a[i],a[i+1],f-i);
      if(this.guideAt>=1)this.guided(false);
      this.dirty=true;
@@ -326,22 +365,43 @@ export class Space {
    joy.addEventListener('pointermove',move,{signal});
    for(const ev of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(ev,()=>{this.thumb=[0,0];this.hooks.stick(0,0);},{signal});
  }
+ adapt(ms){
+   if(!this.demo||this.lost)return;
+   // A costly still frame is also evidence for the next camera move.
+   // Do not switch renderers in the middle of a guided pause.
+   if(this.drew&&ms>160)this.level=this.govern(ms);
+   else if(this.dirty)this.level=this.govern(this.idle?0:ms);
+   this.drew=false;
+   this.idle=this.dirty?0:(this.idle||0)+ms;
+   const next=this.idle>220&&!this.guide?0:this.level;
+   if(next===this.quality||(!this.dirty&&next))return;
+   this.quality=next;
+   this.el.dataset.quality=String(next);
+   this.resume();
+ }
  dispose(){
+   this.motion?.dispose();
    this.disposed=true;this.events?.abort();
    this.scene.traverse(o=>{o.geometry?.dispose();if(o.material?.dispose){o.material.map?.dispose();o.material.dispose();}});
    this.post?.dispose();this.roomLight?.dispose();this.renderer?.dispose();this.renderer?.forceContextLoss();this.el.replaceChildren();
  }
  render(){
-   if(!this.dirty||this.w<2||this.h<2)return;
+   if(this.lost||!this.dirty||this.w<2||this.h<2)return;
+   this.drew=true;
    this.reference?.(()=>this.draw());
    this.draw();
  }
  draw(){
+   this.model.precipitation?.frame(this.weatherTime,this.renderer.getPixelRatio());
    const p=this.pose;this.camera.position.set(p[0],p[1]+this.bob,p[2]);
    this.camera.rotation.set(DEG*p[4],-DEG*p[3],0,'YXZ');
    if(this.shadows)this.renderer.shadowMap.needsUpdate=true;
    this.renderer.info.reset();
-   if(this.post)this.post.draw(this.scene);else this.renderer.render(this.scene,this.camera);
+   if(this.quality>=2){
+    this.motion??=motionScene(this);
+    this.motion.draw();
+   }else if(this.post&&!this.quality)this.post.draw(this.scene);
+   else this.renderer.render(this.scene,this.camera);
    this.dirty=this.shadows=false;
  }
 }

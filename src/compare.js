@@ -39,13 +39,14 @@ export function comparison(stage,world,reference){
  slider.oninput();
  stage.append(layer);
  let last;
+ world.wetReference=reference.season!==1;
  world.reference=draw=>{
   const different=world.lightKey!==reference.season+':'+reference.hour||
    Object.keys(reference.dress).some(id=>world.dress[id]!==reference.dress[id]);
   canvas.hidden=!different;
   if(!different)return;
   const source=world.renderer.domElement;
-  const key=[...world.pose,world.bob,world.camera.fov,source.width,source.height].join(',');
+  const key=[reference.season===1?0:world.weatherTime,world.generation,...world.pose,world.bob,world.camera.fov,source.width,source.height].join(',');
   if(key===last)return;
   referencePass(world,reference,()=>{
    draw();
@@ -63,7 +64,7 @@ export function comparison(stage,world,reference){
    if(w)ctx.drawImage(canvas,0,0,w,canvas.height,0,0,w,canvas.height);
   },
   close(){
-   world.reference=null;
+   world.reference=null;world.wetReference=false;
    layer.remove();
    canvas.width=canvas.height=0;
   }

@@ -1,3 +1,4 @@
+import {weather} from './weather.js';
 import * as T from 'three';
 import {rng,texture} from './atelier.js';
 import {plan} from './navigation.js';
@@ -242,9 +243,11 @@ export function makeDemo(scene,k,rig){
  box(shell,2.78,1.158,3.266,1.146,2.24,.028,oak,.006);ball(shell,2.316,1.09,3.232,.039,.039,.06,gold);
  rig.lamp(1.93,2.673,.915,6.32,5.55,0xffdfb9,.13);
  const nav=plan([-4.42,-3.79,8.934,3.314],obstacles);
- return {nav,slots:demoSlots,path:demoTour,views:demoViews,
-  update(s,h,{day,night}){
-   lampGlass.emissiveIntensity=.39+2.77*night;lampShade.emissiveIntensity=.09+1.15*night;
+ const precipitation=weather(scene);
+ return {nav,grove,precipitation,slots:demoSlots,path:demoTour,views:demoViews,
+  update(s,h,{day,night,lamps}){
+   precipitation.season(s);
+   lampGlass.emissiveIntensity=3.16*lamps;lampShade.emissiveIntensity=1.24*lamps;
    haze.color.set(0x263345).lerp(new T.Color(0xd3d9cd),day);
    windowFill.intensity=day*5.18+.5;bedFill.intensity=day*4.18+.25;
    leaves.color.set([0x9aa852,0x749047,0xcf6b22,0x9c998b][s]);

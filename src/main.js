@@ -1,3 +1,4 @@
+import {validHour,skyState} from './season.js';
 import {viewTools} from './view-tools.js';
 import {readView} from './view-link.js';
 import {addVideos} from './videos.js';
@@ -44,7 +45,7 @@ function ensureTools(){
   fromFrame:pose=>switchPage('light',{pose,fromFrame:true})});
 }
 function currentView(){
- if(data!==sample||videoMode||!space?.model||!$('busy').hidden||!$('problem').hidden)return;
+ if(data!==sample||videoMode||space?.lost||!space?.model||!$('busy').hidden||!$('problem').hidden)return;
  const pose=[...space.pose];pose[1]+=space.bob;
  const light=page==='watch'?{season:cut.season,hour:cut.hour,view:1}:look;
  return {...light,view:page==='walk'?viewId:light.view,walk:page==='walk',pose,dress:{...space.dress},world:space};
@@ -289,7 +290,7 @@ function schedulePosters(){
  if(local||painting||thumbs.size>=data.clips.length||!space?.model||page!=='watch'||videoMode)return;
  painting=true;
  const draw=()=>{
-   if(page!=='watch'||videoMode){painting=false;return;}
+   if(page!=='watch'||videoMode||space?.lost){painting=false;return;}
    const other=data.clips.find(c=>!thumbs.has(c.id));
    if(!other){painting=false;return;}
    const c=document.createElement('canvas');c.width=228;c.height=160;
@@ -364,6 +365,10 @@ function drawFurniture(){
 function hookWorld(){
  const hover=$('hoverItem');
  return {
+   caption:line=>{
+    if($('walkNote').textContent===line)return;
+    text('walkNote',line);show('walkNote',!!line);
+   },
    model:data.model,message:toast,room:i=>{
     if(page!=='walk')return;
     viewId=i;
@@ -401,6 +406,9 @@ function ensureSpace(){
  return ready;
 }
 function sliders(){
+ const demo=data===sample;
+ $('time').step=demo?'0.05':'1';$('time').max=demo?'23.95':'23';
+ document.querySelector('label[for=time]').textContent=demo?'Day · solar time':'Time of day';
  $('view').replaceChildren(...data.views.map((v,i)=>new Option(v.label,i)));
  $('view').value=look.view;
  const ticks=(id,values,forKey,format)=>{
@@ -413,7 +421,7 @@ function sliders(){
  syncSliders();
 }
 function syncSliders(){
- text('timeLabel',clock(look.hour));text('seasonLabel',dayKey(look.season));
+ text('timeLabel',clock(look.hour));text('seasonLabel',dayKey(look.season)+(data===sample?' · '+skyState(look.season):''));
  $('time').value=look.hour;$('season').value=look.season;
  for(const h of ['time','season'])$(h).setAttribute('aria-valuetext',h==='time'?clock(look.hour):dayKey(look.season));
  for(const id of ['hours','seasons'])for(const b of $(id).children){
@@ -422,7 +430,7 @@ function syncSliders(){
 }
 function applyLight(){
  syncSliders();commitLook();
- if(page==='light')showLight(data===sample&&space?.pose?[...space.pose]:undefined);
+ if(page==='light')showLight(undefined,true);
  if(page==='walk'&&space?.model)space.lighting(look.season,look.hour);
 }
 function fitStill(){
@@ -431,7 +439,7 @@ function fitStill(){
  const w=Math.min(stage.clientWidth,stage.clientHeight*aspect);
  Object.assign($('still').style,{width:w+'px',height:w/aspect+'px',objectFit:'cover',margin:'auto'});
 }
-async function showLight(pose){
+async function showLight(pose,adjust=false){
  const token=++mediaKey;const {view,season,hour}=cloneLook();
  const v=data.views[view];
  $('view').value=view;
@@ -443,6 +451,10 @@ async function showLight(pose){
  show('matchCut',!!matching);
  if(matching)action('matchCut','playback',matching.near?'Watch this view in motion':'Watch this light');
  $('matchCut').onclick=matching?()=>{if(group!==matching.key)useGroup(matching.key);select(matching.id,false,matching.time);}:null;
+ if(adjust&&data===sample&&space?.model){
+   space.lighting(season,hour);
+   return;
+ }
  if(local){
    const src=data.stills?.[season]?.[view]?.[hour];
    if(!src){show('still',false);notify(new Error('No rendered image for this combination yet.'));return;}
@@ -456,7 +468,7 @@ async function showLight(pose){
    finally{clearTimeout(loading);}
  }else{
    try{
-    const w=await ensureSpace();if(token!==mediaKey)return;
+    const w=data===sample&&space?.model?space:await ensureSpace();if(token!==mediaKey)return;
     w.mode(false);w.lighting(season,hour);w.zoomTo(view);if(pose)w.pose=pose;w.render();loader('');
    }catch(e){if(token===mediaKey)notify(e);}
  }
@@ -466,7 +478,7 @@ async function walk(pose){
  show('film',false);show('world',true);show('still',false);show('tag',false);show('walking',false);show('transport',false);
  stage.classList.remove('portrait');
  try{
-  const w=await ensureSpace();if(token!==mediaKey)return;
+  const w=data===sample&&space?.model?space:await ensureSpace();if(token!==mediaKey)return;
   w.mode(true);w.lighting(look.season,look.hour);w.zoomTo(look.view);
   if(pose){w.pose=pose;w.updateRoom(true);}
   w.render();show('walking',true);hideMap();drawFurniture();loader('');
@@ -497,7 +509,7 @@ function switchPage(next,options={}){
  text('editorTitle',isWalk?'Furnish':'Light & seasons');
  text('location',data.title);
  text('editorNote',isWalk?'Furniture changes stay in this 3D model. Select an item or choose one from the list.':
-  local?'Rendered stills · Seasonal light and the room layout are illustrative. The movie stays unchanged.':'Live 3D study · The sun, sky, lamps and trees change together.');
+  data===sample?'Fictional Cedar House · Seasonal simulation at 45° N with south-facing windows.':local?'Rendered stills · Seasonal light and the room layout are illustrative. The movie stays unchanged.':'Live 3D study · The sun, sky, lamps and trees change together.');
  if(!isWatch)text('notice','');
  stage.classList.toggle('walk',isWalk);stage.classList.toggle('film',isWatch);
  $('side').scrollTop=0;syncSliders();
@@ -724,7 +736,7 @@ function wire(){
     else if(code==='KeyF')fullscreen();
     else if(code==='KeyL')switchPage('light');else return;
    }else if(page==='light'){
-    if(code==='ArrowLeft'||code==='ArrowRight')look.hour=(look.hour+(code==='ArrowLeft'?23:1))%24;
+    if(code==='ArrowLeft'||code==='ArrowRight')look.hour=Math.round(((look.hour+(code==='ArrowLeft'?23:1))%24)*20)/20;
     else if(code==='ArrowUp'||code==='ArrowDown')look.season=(look.season+(code==='ArrowUp'?1:3))%4;
     else if(code==='KeyF'){fullscreen();return;}
     else return;
@@ -733,19 +745,22 @@ function wire(){
    e.preventDefault();
  });
  document.addEventListener('keyup',e=>space?.held.delete(e.code));
- document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();space?.halt();if(saveTimer)remember();}});
+ document.addEventListener('visibilitychange',()=>{then=0;if(document.hidden){pause();space?.halt();if(saveTimer)remember();}else space?.resume();});
+ window.addEventListener('pageshow',()=>space?.resume());
  window.addEventListener('pagehide',()=>{if(saveTimer)remember();});
  new ResizeObserver(()=>{if(space?.model)space.resize();fitStill();}).observe(stage);
  document.addEventListener('fullscreenchange',()=>space?.resize());
 }
 function tick(now){
- const dt=Math.min(.055,Math.max(0,(now-then)/1000));then=now;
+ if(document.hidden||(space?.lost&&!videoMode)){requestAnimationFrame(tick);return;}
+ const elapsed=then?now-then:0;then=now;
+ const dt=Math.min(.055,Math.max(0,elapsed/1000));
  if(page==='watch'){
    if(!videoMode&&playing&&space?.model){time=(time+dt*speed)%duration;space.clip(time/duration);}
    if(cut&&(videoMode?!film.paused:playing))position();
  }
  if(space?.model&&!videoMode&&!photoMode&&space.el.clientWidth){
-   space.tick(dt);space.render();
+   space.tick(dt,page!=='watch'||playing);space.adapt(elapsed);space.render();
  }
  requestAnimationFrame(tick);
 }
@@ -759,7 +774,7 @@ async function main(){
  }
  if(typeof settings!=='object'||Array.isArray(settings))settings={};
  wire();theme(settings.theme==='day'?'day':'night');
- look={season:ix(settings.look?.season??1,4),hour:ix(settings.look?.hour??13,24),view:ix(settings.look?.view??data.firstView??1,data.views.length)};
+ look={season:ix(settings.look?.season??1,4),hour:data===sample&&validHour(settings.look?.hour)?settings.look.hour:ix(settings.look?.hour??13,24),view:ix(settings.look?.view??data.firstView??1,data.views.length)};
  sliders();
  const opening=data.clips.length<2&&data.films.length?'films':'clips';
  useGroup(['films','clips','stories'].includes(settings.last)?settings.last:opening);

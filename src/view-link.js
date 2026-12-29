@@ -1,3 +1,4 @@
+import {validHour} from './season.js';
 import {demoSlots,demoViews} from './demo.js';
 import {choices} from './atelier.js';
 
@@ -21,7 +22,7 @@ export function readView(hash){
  if(numbers.length!==9+demoSlots.length||numbers.some((n,i)=>!Number.isFinite(n)||String(n)!==fields[i]))return;
  const [season,hour,view,walk]=numbers,pose=numbers.slice(4,9),dress={};
  const index=(n,length)=>Number.isInteger(n)&&n>=0&&n<length;
- if(!index(season,4)||!index(hour,24)||!index(view,demoViews.length)||!index(walk,2))return;
+ if(!index(season,4)||!validHour(hour)||!index(view,demoViews.length)||!index(walk,2))return;
  const [x,y,z,yaw,pitch]=pose;
  if(x< -4.42||x>8.934||y<1||y>2||z< -3.79||z>3.314||Math.abs(yaw)>1e6||pitch< -72||pitch>61)return;
  for(const [i,{id,type}] of demoSlots.entries()){
