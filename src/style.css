@@ -205,7 +205,7 @@ kbd{font:500 12px 'Segoe UI',sans-serif;border-radius:5px;border:1px solid var(-
  #side{overflow:visible;align-self:auto;margin:0;max-height:none;padding:17px 1px 8px}
  .kicker{margin-bottom:6px;font-size:10px}
  h1,#editor h1{font-size:34px}.metadata{font-size:13px;margin-top:6px}#rating,#after{margin-top:13px;padding-top:13px}
- #question{display:none}#progress{margin:9px 0 0}#pairButtons{margin-top:13px;margin-bottom:3px}
+ #question{margin-top:6px}#progress{margin:9px 0 0}#pairButtons{margin-top:13px;margin-bottom:3px}
  #pairButtons button{min-height:46px;padding:9px}
  #rail{grid-template-columns:repeat(4,minmax(0,1fr))}
  #playlistHead{margin-top:14px}
