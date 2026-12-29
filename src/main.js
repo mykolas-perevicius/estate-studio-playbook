@@ -1,3 +1,4 @@
+import {addVideos} from './videos.js';
 import {Space} from './space.js';
 import {verify} from './verify.js';
 import {readRoom} from './import-room.js';
@@ -604,13 +605,10 @@ function importFiles(){
  const picks=Array.from($('files').files||[]).filter(f=>f.type.startsWith('video/')||/\.(mov|mp4|webm)$/i.test(f.name));
  if(!picks.length)return;
  closeDialog(false);
- for(const c of imported)URL.revokeObjectURL(c.url);
- imported=picks.map((f,n)=>({id:'import-'+n,imported:true,title:f.name.replace(/\.[^.]+$/,''),badge:'On this device',url:URL.createObjectURL(f),duration:0}));
- tempState={};$('files').value='';useGroup('files');switchPage('watch');
- const batch=imported;
+ const batch=addVideos(imported,picks);
+ $('files').value='';useGroup('files');switchPage('watch');
  (async()=>{
   for(const c of batch){
-    if(batch!==imported)return;
     const v=document.createElement('video');v.muted=true;v.preload='auto';v.playsInline=true;
     try{
      await new Promise((ok,fail)=>{const timer=setTimeout(fail,6000);v.onloadeddata=()=>{clearTimeout(timer);ok();};v.onerror=()=>{clearTimeout(timer);fail();};v.src=c.url;});
