@@ -1,3 +1,4 @@
+import {addVideos} from './videos.js';
 import {Space} from './space.js';
 import {verify} from './verify.js';
 import {readRoom} from './import-room.js';
@@ -39,9 +40,13 @@ const thumbs=new Map();
 function toast(msg){
  text('toast',msg);show('toast',true);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>show('toast',false),3100);
 }
-function loader(msg){text('busyText',msg);show('busy',!!msg);}
+function syncVoting(){
+ const blocked=!$('busy').hidden||!$('problem').hidden;
+ for(const b of document.querySelectorAll('#pass,#keep,#winner,#peekFavorite'))b.disabled=blocked;
+}
+function loader(msg){text('busyText',msg);show('busy',!!msg);syncVoting();}
 function notify(err){
- loader('');show('problem',true);
+ show('problem',true);loader('');
  text('problemTitle',videoMode?'Movie unavailable':'Preview unavailable');
  text('problemReason',err?.message||String(err));
  show('external',local&&!!cut?.url&&!cut?.imported);
@@ -93,7 +98,7 @@ function apply(next){
  round=next;selected=choice(current(round));peek=false;saveRound();watchClip();
 }
 function decide(yes){
- if(page!=='watch'||peek||!['first','final'].includes(round.phase))return;
+ if(page!=='watch'||$('keep').disabled||peek||!['first','final'].includes(round.phase))return;
  apply(vote(round,yes));
  if(round.phase==='winner')toast(group==='files'?'Favorite picked':'Favorite saved');
 }
@@ -161,7 +166,9 @@ function renderBallot(){
  }else{
    const area=$('after');area.replaceChildren();
    if(peek){
-     area.append(html('h2','',standing(round,c.id)),button('Make favorite',()=>apply(favorite(round,c.id)),'solid','star'),
+     const pick=button('Make favorite',()=>apply(favorite(round,c.id)),'solid','star');
+    pick.id='peekFavorite';
+    area.append(html('h2','',standing(round,c.id)),pick,
        button(round.phase==='winner'?'Show favorite':'Return to voting',()=>select(current(round)),'soft','undo'));
    }else{
      const winner=round.phase==='winner';
@@ -171,6 +178,7 @@ function renderBallot(){
      area.append(button('New round',restart,winner?'soft':'solid'),button('Undo last choice',undo,'plain','undo'));
    }
  }
+ syncVoting();
  text('notice',c.note||(!local&&!c.imported?'Live camera study of a fictional home. Add your own videos in the library.':''));
  drawRail();
 }
@@ -267,9 +275,10 @@ function schedulePosters(){
    c.getContext('2d').drawImage(renderer.domElement,(w-228*ratio)*.5,(h-160*ratio)*.5,228*ratio,160*ratio,0,0,228,160);
    thumbs.set(other.id,c.toDataURL('image/jpeg',.88));drawRail();
    space.lighting(selected.season,selected.hour);space.clip(time/duration);space.render();
-   requestAnimationFrame(draw);
+   setTimeout(()=>requestAnimationFrame(draw),250);
  };
- requestAnimationFrame(draw);
+ // Give the first preview a paint before rendering other cuts.
+ requestAnimationFrame(()=>setTimeout(draw,500));
 }
 function hideMap(){show('mapPanel',false);show('stick',true);}
 function panelMode(lighting){
@@ -603,13 +612,10 @@ function importFiles(){
  const picks=Array.from($('files').files||[]).filter(f=>f.type.startsWith('video/')||/\.(mov|mp4|webm)$/i.test(f.name));
  if(!picks.length)return;
  closeDialog(false);
- for(const c of imported)URL.revokeObjectURL(c.url);
- imported=picks.map((f,n)=>({id:'import-'+n,imported:true,title:f.name.replace(/\.[^.]+$/,''),badge:'On this device',url:URL.createObjectURL(f),duration:0}));
- tempState={};$('files').value='';useGroup('files');switchPage('watch');
- const batch=imported;
+ const batch=addVideos(imported,picks);
+ $('files').value='';useGroup('files');switchPage('watch');
  (async()=>{
   for(const c of batch){
-    if(batch!==imported)return;
     const v=document.createElement('video');v.muted=true;v.preload='auto';v.playsInline=true;
     try{
      await new Promise((ok,fail)=>{const timer=setTimeout(fail,6000);v.onloadeddata=()=>{clearTimeout(timer);ok();};v.onerror=()=>{clearTimeout(timer);fail();};v.src=c.url;});

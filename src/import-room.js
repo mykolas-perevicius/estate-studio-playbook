@@ -77,7 +77,8 @@ function track(nav,views){
  return points;
 }
 export function inspectGLB(buffer){
- check(buffer.byteLength>=32&&buffer.byteLength<=268435456,'Select an embedded GLB under 256 MB.');
+ check(buffer.byteLength>=32,'This GLB is incomplete. Choose a complete .glb file.');
+ check(buffer.byteLength<=268435456,'Select an embedded GLB under 256 MB.');
  const header=new DataView(buffer);
  check(header.getUint32(0,true)===0x46546c67&&header.getUint32(4,true)===2&&header.getUint32(8,true)===buffer.byteLength&&header.getUint32(16,true)===0x4e4f534a,
        'Choose a complete glTF 2 binary file (.glb).');

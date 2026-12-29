@@ -307,7 +307,7 @@ export class Space {
      const id=this.pick(e);
      if(id){this.hooks.select(id);return;}
      const floor=this.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3());
-     if(floor)this.walkTo([floor.x,floor.z]);else this.hooks.message('Click the floor or use W A S D.');
+     if(floor)this.walkTo([floor.x,floor.z]);else this.hooks.message(e.pointerType==='touch'?'Tap the floor or use the movement pad.':'Click the floor or use W A S D.');
    });
    el.addEventListener('pointerleave',()=>this.hooks.hover(null));
    el.addEventListener('pointercancel',stop);
