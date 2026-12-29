@@ -34,7 +34,8 @@ try:
           q('#guide').click();
           while(q('#guide').textContent.includes('Stop')){
             const t=await new Promise(requestAnimationFrame);
-            frames.push([t,Number(q('#world').dataset.quality||0),drew,q('#walkNote').textContent]);
+            frames.push([t,Number(q('#world').dataset.quality||0),drew,q('#walkNote').textContent,
+                         q('#world').dataset.tour==='stills']);
             drew=false;
           }
           return frames;
@@ -44,10 +45,10 @@ try:
         print('Elapsed seconds',round((samples[-1][0]-samples[0][0])/1000,2))
         # Do not inflate FPS by counting rAF callbacks over a static image.
         moving=[(b[0]-a[0],a[1]) for a,b in zip(samples,samples[1:])
-                if a[2] and b[2] and not a[3] and not b[3]]
+                if a[2] and b[2] and not a[3] and not b[3] and not a[4] and not b[4]]
         for label,values in [('all movement',[dt for dt,_ in moving]),
                              ('adapted',[dt for dt,q in moving if q>=2])]:
-            if values:
+            if len(values)>1:
                 print(label,len(values),'intervals',round(1000/mean(values),2),'fps',
                       'p95 ms',round(quantiles(values,n=100)[94],2),'worst ms',round(max(values),2))
         # Restrict rolling windows to uninterrupted motion between captions.
@@ -58,7 +59,10 @@ try:
             times=[row[0] for row in group if row[2]]
             windows.extend(bisect_right(times,t+1000)-i-1 for i,t in enumerate(times)
                            if t+1000<=times[-1])
-        print('Minimum frames in a moving second',min(windows))
+        if any(row[4] for row in samples):
+            print('Still crossfades active. No continuous 3D minimum.')
+        elif windows:
+            print('Minimum frames in a moving second',min(windows))
         if os.getenv('FRAME_LOG'):
             with open(os.environ['FRAME_LOG'],'w') as f:
                 json.dump(samples,f)

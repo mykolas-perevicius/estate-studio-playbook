@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from visual import check_tour
 from playwright.sync_api import sync_playwright
 
 engine = sys.argv[1]
@@ -176,6 +177,9 @@ def run(pw):
     tap('#more')
     assert 'Share this view' not in page.inner_text('#drawer')
     print('vote, undo, invalid files and import privacy passed')
+    page.close()
+    check_tour(browser, opts, url)
+    check_tour(browser, dict(viewport={"width":1280,"height":800},reduced_motion="reduce"), url)
     browser.close()
 
 
