@@ -9,7 +9,7 @@ export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFram
  row.hidden=hint.hidden=true;
  const compare=button('Compare',toggle,'plain');
  compare.id='compare';
- const actions=[['Share this view',share]];
+ const actions=[['Share this view',share],['Save picture',save]];
  row.append(compare,...actions.map(([label,run])=>button(label,run,'plain')));
  document.getElementById('editTabs').before(row,hint);
 
@@ -48,6 +48,24 @@ export function viewTools({stage,button,sheet,closeDialog,toast,current,fromFram
   },'solid');
   sheet('Share this view',[note,field,copy]);
   field.focus();
+ }
+ function save(){
+  const state=current();
+  if(!state)return;
+  const world=state.world,source=world.renderer.domElement;
+  // Read the WebGL buffer synchronously, before the browser clears it.
+  world.dirty=true;world.render();
+  const picture=document.createElement('canvas');
+  picture.width=source.width;picture.height=source.height;
+  const ctx=picture.getContext('2d');
+  ctx.drawImage(source,0,0);
+  split?.composite(ctx);
+  picture.toBlob(blob=>{
+   if(!blob){toast('Could not save the picture.');return;}
+   const a=document.createElement('a');
+   a.download='cedar-house.png';a.href=URL.createObjectURL(blob);
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  },'image/png');
  }
  return {
   page(enabled){if(!enabled)close();row.hidden=!enabled;},
