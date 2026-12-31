@@ -20,3 +20,9 @@ use live renders. The app never fetches these files at runtime.
 After building, run `python tests/phone.py chromium` with Playwright and a
 display to check both resolutions. Run `python tests/opening.py` with
 `TRACE_DIR` set to save the opening frame traces.
+
+The first-paint preview on high-density phones uses `portrait.avif` when
+the original opening frame is too small. It is the same default pose at
+1040 × 1100 with a 61° vertical field of view, encoded at CRF 46. The
+viewer checks the crop against the 80% resolution floor. This image is
+only shown during startup and is never substituted for a custom room.

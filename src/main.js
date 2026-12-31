@@ -1,7 +1,7 @@
 import {fitDialog,report} from './fit-ui.js';
 import {validRoom} from './fit.js';
 import {roomViews} from './fit-scene.js';
-import {warmOpening} from './motion.js';
+import {warmOpening,firstPicture} from './motion.js';
 import {validHour,skyState} from './season.js';
 import {viewTools} from './view-tools.js';
 import {readView} from './view-link.js';
@@ -319,13 +319,20 @@ async function watchClip(start=0,autoplay=!reduce){
    film.src=card.url;film.load();
  }else{
    film.removeAttribute('src');film.removeAttribute('poster');film.load();
+   let preview;
    try{
-     if(data===sample&&!room&&cut===demoShots[0])warmOpening();
+     if(data===sample&&!room&&cut===demoShots[0]){
+      warmOpening();
+      if(!space&&!start&&!reduce&&innerWidth<=860&&!Object.values(settings.dress||{}).some(Boolean)){
+       preview=await firstPicture(stage,()=>id===mediaKey);
+       if(id!==mediaKey)return;
+      }
+     }
      const w=await ensureSpace();if(id!==mediaKey)return;
      w.mode(false);w.lighting(cut.season,cut.hour);w.clip(time/duration);
      w.render();loader('');if(autoplay)play();
      schedulePosters();
-   }catch(e){if(id===mediaKey)notify(e);}
+   }catch(e){if(id===mediaKey)notify(e);}finally{preview?.remove();}
  }
 }
 let painting=false;

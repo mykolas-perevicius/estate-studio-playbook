@@ -37,10 +37,10 @@ export function warmOpening(){
   return image;
  });
 }
-export function crop(fov,aspect,width,height){
- const h=800*Math.tan(fov*Math.PI/360)/Math.tan(62*Math.PI/360),w=h*aspect;
- if(w>960||h>800||w<width*.8||h<height*.8)return;
- return [(960-w)/2,(800-h)/2,w,h];
+export function crop(fov,aspect,width,height,sw=960,sh=800,field=62){
+ const h=sh*Math.tan(fov*Math.PI/360)/Math.tan(field*Math.PI/360),w=h*aspect;
+ if(w>sw||h>sh||w<width*.8||h<height*.8)return;
+ return [(sw-w)/2,(sh-h)/2,w,h];
 }
 function baked(world,index,ctx){
  if(world.model?.room||world.walking||world.lightKey!=='1:13'||Object.values(world.dress).some(v=>v!==0))return false;
@@ -114,4 +114,27 @@ export class StillTour {
   this.frames.clear();
   delete this.world.el.dataset.tour;
  }
+}
+
+// Paint the existing first pose while WebGL compiles its shaders. This
+// layer never participates in editing, playback timing or scene export.
+export async function firstPicture(stage,active){
+ const canvas=document.createElement('canvas'),w=stage.clientWidth,h=stage.clientHeight;
+ canvas.width=Math.ceil(w*devicePixelRatio);canvas.height=Math.ceil(h*devicePixelRatio);
+ const fov=Math.max(47,Math.min(80,73-15*w/h));
+ let rect=crop(fov,w/h,canvas.width,canvas.height),image=opening[0];
+ if(!rect){
+  rect=crop(fov,w/h,canvas.width,canvas.height,1040,1100,61);
+  if(!rect)return;
+  image=new Image();image.src=CEDAR_PORTRAIT;
+ }
+ try{await image.decode();}catch{return;}
+ if(!active())return;
+ canvas.getContext('2d').drawImage(image,...rect,0,0,canvas.width,canvas.height);
+ canvas.id='firstPicture';stage.append(canvas);
+ await new Promise(done=>{
+  const timer=setTimeout(done,180);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(timer);done();}));
+ });
+ return canvas;
 }
