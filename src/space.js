@@ -81,7 +81,14 @@ export class Space {
    renderer.domElement.setAttribute('aria-label','Interactive 3D interior');
    this.el.replaceChildren(renderer.domElement);
    this.el.style.imageRendering='auto';
-   renderer.domElement.addEventListener('webglcontextlost',event=>{if(this.disposed)return;event.preventDefault();this.lost=true;this.halt();this.hooks.message('Graphics paused. Recovering the preview…');});
+   renderer.domElement.addEventListener('webglcontextlost',event=>{
+    if(this.disposed)return;
+    event.preventDefault();this.lost=true;this.halt();
+    // Detach Three's old buffer/texture listeners while the lost context
+    // still owns them. The CPU geometry and images can be uploaded again.
+    this.releaseScene();
+    this.hooks.message('Graphics paused. Recovering the preview…');
+   });
    renderer.domElement.addEventListener('webglcontextrestored',()=>{
     if(this.disposed)return;
     this.lost=false;this.generation++;
@@ -444,10 +451,17 @@ export class Space {
     }else this.tour.show(progress*4,3,true,i=>this.clipPose(i/4));
    }
  }
+ releaseScene(){
+   this.bake?.dispose();
+   this.scene.traverse(o=>{
+    if(o.isInstancedMesh)o.dispose();
+    o.geometry?.dispose();
+    if(o.material?.dispose){o.material.map?.dispose();o.material.dispose();}
+   });
+ }
  dispose(){
-   this.endTour();this.bake?.dispose();this.rig?.sun.shadow.dispose();
-   this.disposed=true;this.events?.abort();
-   this.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();if(o.material?.dispose){o.material.map?.dispose();o.material.dispose();}});
+   this.endTour();this.rig?.sun.shadow.dispose();
+   this.disposed=true;this.events?.abort();this.releaseScene();
    this.post?.dispose();this.roomLight?.dispose();this.renderer?.dispose();this.renderer?.forceContextLoss();this.el.replaceChildren();
  }
  render(){
