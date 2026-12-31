@@ -1,0 +1,15 @@
+#fitRoom{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 8px}
+#fitRoom>*{grid-column:span 6}
+#fitRoom label:nth-child(-n+2){grid-column:span 3}
+#fitRoom label:nth-child(n+3):nth-child(-n+5){grid-column:span 2}
+#fitRoom label{font-size:13px}
+#fitRoom select,#fitRoom input:not([type=checkbox]){margin-top:5px;width:100%;font:inherit;font-size:16px;padding:8px;background-color:var(--sheet);border:1px solid var(--line);border-radius:8px;color:inherit}
+#fitRoom select{padding-right:27px}
+#fitRoom input[aria-invalid=true]{outline:2px solid var(--rose)}
+#fitRoom button{white-space:normal;width:100%}
+.fitReport{font-size:13px;line-height:1.55}
+.fitReport svg{display:block;width:100%;max-height:220px}
+.fitReport p{margin:6px 0;color:var(--type)}
+.fitReport small{color:var(--sub)}
+#firstPicture{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#stage:has(#firstPicture) #busy{visibility:hidden}

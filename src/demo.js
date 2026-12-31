@@ -1,3 +1,4 @@
+import {weather} from './weather.js';
 import * as T from 'three';
 import {rng,texture} from './atelier.js';
 import {plan} from './navigation.js';
@@ -22,7 +23,7 @@ export const demoSlots=[
  {id:'bed',name:'Bed',type:'bed',x:7.66,z:-1.72,w:2.02,d:2.25,yaw:-Math.PI/2},
  {id:'seat2',name:'Bedroom chair',type:'chair',x:8.21,z:.94,w:.86,d:.865,yaw:-2.23}
 ];
-function art(kind){
+export function art(kind){
  return texture((c,w,h)=>{
    c.fillStyle='#efe3ca';c.fillRect(0,0,w,h);
    const disc=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
@@ -95,63 +96,7 @@ export function makeDemo(scene,k,rig){
  }
  wall(-4.356,-3.9,.39,.17);glassWall(-4.16,.553);wall(2.804,-3.9,4.502,.17);
  glassWall(5.055,8.28);wall(8.73,-3.9,.90,.17);
- // Balcony, distant plaster buildings, tree trunks and individually placed leaves.
- const turf=paint('#849064','linen',.92);box(outdoor,0,-.61,-13,50,.18,22,turf);
- box(outdoor,2,-.23,-4.98,14,.25,2.28,stone);
- box(outdoor,2,.78,-5.96,14,.043,.046,metal);
- for(let i=0;i<64;i++)box(outdoor,-4.6+i*.212,.317,-5.96,.022,.91,.022,metal);
- const windows=['#637379','#676e72','#899899','#617277','#475959'].map((color,i)=>{
-   const glass=paint(color,'',.32,.18);glass.emissive.set(i===2?0xffb359:0xffdbae);return glass;
- });
- const homePaint=['#e2bf99','#cfb696','#cbb5a6','#dfd3ba','#c7bda8'];
- for(let b=-3;b<=3;b++){
-   const x=b*6.34+.321,h=4+random()*5,z=-16.8-random()*3;
-   box(outdoor,x,h/2-1,z,6.2,h,6,homePaint[(b+3)%5]);
-   box(outdoor,x,h-1,z,6.5,.21,6.3,trim);
-   for(let l=0;l<3;l++)for(let n=-1;n<2;n++){
-     const px=x+n*1.81,py=h-2.31-l*2.41,dz=z+3.02;
-     box(outdoor,px,py,dz,1.11,1.55,.046,trim);
-     box(outdoor,px,py,dz+.04,1.01,1.44,.04,windows[Math.abs(b*3+l*13+n*7)%5]);
-     box(outdoor,px,py,dz+.086,.04,1.44,.05,trim);
-     box(outdoor,px,py+.19,dz+.09,1.04,.035,.043,trim);
-     box(outdoor,px,py-.78,dz+.10,1.35,.095,.29,trim);
-   }
- }
- const pool=[],leaves=new T.MeshStandardMaterial({color:'#879048',roughness:.88,side:T.DoubleSide});
- const leafGeom=new T.BufferGeometry();
- leafGeom.setAttribute('position',new T.Float32BufferAttribute([
-   0,-.15,-1,-.45,.09,-.46,0,.28,-.45,.44,.16,-.47,-.44,.0,.36,0,.21,.34,.48,.11,.32,0,-.12,1],3));
- leafGeom.setIndex([0,1,2,0,2,3,1,4,2,4,5,2,2,5,6,2,6,3,4,7,5,5,7,6]);leafGeom.computeVertexNormals();
- for(let t=0;t<12;t++){
-   const x=-7+t*1.55,z=-7.4-random()*4.6,h=2.3+random()*3.7;
-   const trunk=paint('#655240','wood',.92);
-   rod(outdoor,[x,-.61,z],[x+.099,h*.39,z-.18],.090,trunk);
-   rod(outdoor,[x+.099,h*.39,z-.18],[x+.16,h*.8,z-.35],.062,trunk);
-   for(let b=0;b<7;b++){
-    const end=[x+random()*2.4-1.2,h+random()*2.7-1.8,z+random()*2-1];
-    const elbow=[(x+end[0])*.5+.24*Math.sin(t+b),h*.34+.41*end[1],(z+end[2])*.5];
-    rod(outdoor,[x+.092,h*.39,z-.18],elbow,.033,trunk);
-    rod(outdoor,elbow,end,.022,trunk);
-    for(let n=0;n<5;n++){
-      const ang=4.18*n+b*2.802;
-      const twig=[end[0]+Math.cos(ang)*.53,end[1]+.122+.095*n,end[2]+Math.sin(ang)*.47];
-      rod(outdoor,end,twig,.012,trunk,5);
-      rod(outdoor,twig,[twig[0]+Math.sin(ang)*.22,twig[1]+.23,twig[2]-.09],.007,trunk,5);
-    }
-    for(let n=0;n<228;n++){
-      const q=random()*Math.PI*2,v=Math.sqrt(random())*.91;
-      const off=Math.sin(random()*Math.PI)*(.45+random()*.57);
-      pool.push([end[0]+v*Math.sin(q),end[1]+off-.55,end[2]+v*Math.cos(q)]);
-    }
-   }
- }
- const grove=new T.InstancedMesh(leafGeom,leaves,pool.length),tmp=new T.Object3D();
- pool.forEach((p,i)=>{
-   tmp.position.set(...p);tmp.rotation.set(random()*1.8,random()*6,random()*6);tmp.scale.set(.088+random()*.16,.089,.073+random()*.16);
-   tmp.updateMatrix();grove.setMatrixAt(i,tmp.matrix);
-   grove.setColorAt(i,new T.Color().setScalar(.45+random()*.74));
- });
- grove.receiveShadow=true;grove.castShadow=true;outdoor.add(grove);
+ const {turf,windows,leaves,leafGeom,grove}=garden(outdoor,k,random,stone,metal,trim);
  function artwork(x,y,z,w,h,angle,index=0){
    const frame=group(shell,x,y,z,angle);const image=new T.MeshStandardMaterial({map:art(index),roughness:.94});
    box(frame,0,0,0,w+.084,h+.084,.042,dark,.007);
@@ -242,9 +187,11 @@ export function makeDemo(scene,k,rig){
  box(shell,2.78,1.158,3.266,1.146,2.24,.028,oak,.006);ball(shell,2.316,1.09,3.232,.039,.039,.06,gold);
  rig.lamp(1.93,2.673,.915,6.32,5.55,0xffdfb9,.13);
  const nav=plan([-4.42,-3.79,8.934,3.314],obstacles);
- return {nav,slots:demoSlots,path:demoTour,views:demoViews,
-  update(s,h,{day,night}){
-   lampGlass.emissiveIntensity=.39+2.77*night;lampShade.emissiveIntensity=.09+1.15*night;
+ const precipitation=weather(scene);
+ return {nav,grove,precipitation,slots:demoSlots,path:demoTour,views:demoViews,
+  update(s,h,{day,night,lamps}){
+   precipitation.season(s);
+   lampGlass.emissiveIntensity=3.16*lamps;lampShade.emissiveIntensity=1.24*lamps;
    haze.color.set(0x263345).lerp(new T.Color(0xd3d9cd),day);
    windowFill.intensity=day*5.18+.5;bedFill.intensity=day*4.18+.25;
    leaves.color.set([0x9aa852,0x749047,0xcf6b22,0x9c998b][s]);
@@ -252,4 +199,66 @@ export function makeDemo(scene,k,rig){
    windows.forEach((glass,i)=>{glass.emissiveIntensity=[.033,.012,.64,.08,.30][i]*night;});
   }
  };
+}
+
+export function garden(outdoor,k,random,stone,metal,trim){
+ const {paint,box,rod}=k;
+ // Balcony, distant plaster buildings, tree trunks and individually placed leaves.
+ const turf=paint('#849064','linen',.92);box(outdoor,0,-.61,-13,50,.18,22,turf);
+ box(outdoor,2,-.23,-4.98,14,.25,2.28,stone);
+ box(outdoor,2,.78,-5.96,14,.043,.046,metal);
+ for(let i=0;i<64;i++)box(outdoor,-4.6+i*.212,.317,-5.96,.022,.91,.022,metal);
+ const windows=['#637379','#676e72','#899899','#617277','#475959'].map((color,i)=>{
+   const glass=paint(color,'',.32,.18);glass.emissive.set(i===2?0xffb359:0xffdbae);return glass;
+ });
+ const homePaint=['#e2bf99','#cfb696','#cbb5a6','#dfd3ba','#c7bda8'];
+ for(let b=-3;b<=3;b++){
+   const x=b*6.34+.321,h=4+random()*5,z=-16.8-random()*3;
+   box(outdoor,x,h/2-1,z,6.2,h,6,homePaint[(b+3)%5]);
+   box(outdoor,x,h-1,z,6.5,.21,6.3,trim);
+   for(let l=0;l<3;l++)for(let n=-1;n<2;n++){
+     const px=x+n*1.81,py=h-2.31-l*2.41,dz=z+3.02;
+     box(outdoor,px,py,dz,1.11,1.55,.046,trim);
+     box(outdoor,px,py,dz+.04,1.01,1.44,.04,windows[Math.abs(b*3+l*13+n*7)%5]);
+     box(outdoor,px,py,dz+.086,.04,1.44,.05,trim);
+     box(outdoor,px,py+.19,dz+.09,1.04,.035,.043,trim);
+     box(outdoor,px,py-.78,dz+.10,1.35,.095,.29,trim);
+   }
+ }
+ const pool=[],leaves=new T.MeshStandardMaterial({color:'#879048',roughness:.88,side:T.DoubleSide});
+ const leafGeom=new T.BufferGeometry();
+ leafGeom.setAttribute('position',new T.Float32BufferAttribute([
+   0,-.15,-1,-.45,.09,-.46,0,.28,-.45,.44,.16,-.47,-.44,.0,.36,0,.21,.34,.48,.11,.32,0,-.12,1],3));
+ leafGeom.setIndex([0,1,2,0,2,3,1,4,2,4,5,2,2,5,6,2,6,3,4,7,5,5,7,6]);leafGeom.computeVertexNormals();
+ for(let t=0;t<12;t++){
+   const x=-7+t*1.55,z=-7.4-random()*4.6,h=2.3+random()*3.7;
+   const trunk=paint('#655240','wood',.92);
+   rod(outdoor,[x,-.61,z],[x+.099,h*.39,z-.18],.090,trunk);
+   rod(outdoor,[x+.099,h*.39,z-.18],[x+.16,h*.8,z-.35],.062,trunk);
+   for(let b=0;b<7;b++){
+    const end=[x+random()*2.4-1.2,h+random()*2.7-1.8,z+random()*2-1];
+    const elbow=[(x+end[0])*.5+.24*Math.sin(t+b),h*.34+.41*end[1],(z+end[2])*.5];
+    rod(outdoor,[x+.092,h*.39,z-.18],elbow,.033,trunk);
+    rod(outdoor,elbow,end,.022,trunk);
+    for(let n=0;n<5;n++){
+      const ang=4.18*n+b*2.802;
+      const twig=[end[0]+Math.cos(ang)*.53,end[1]+.122+.095*n,end[2]+Math.sin(ang)*.47];
+      rod(outdoor,end,twig,.012,trunk,5);
+      rod(outdoor,twig,[twig[0]+Math.sin(ang)*.22,twig[1]+.23,twig[2]-.09],.007,trunk,5);
+    }
+    for(let n=0;n<228;n++){
+      const q=random()*Math.PI*2,v=Math.sqrt(random())*.91;
+      const off=Math.sin(random()*Math.PI)*(.45+random()*.57);
+      pool.push([end[0]+v*Math.sin(q),end[1]+off-.55,end[2]+v*Math.cos(q)]);
+    }
+   }
+ }
+ const grove=new T.InstancedMesh(leafGeom,leaves,pool.length),tmp=new T.Object3D();
+ pool.forEach((p,i)=>{
+   tmp.position.set(...p);tmp.rotation.set(random()*1.8,random()*6,random()*6);tmp.scale.set(.088+random()*.16,.089,.073+random()*.16);
+   tmp.updateMatrix();grove.setMatrixAt(i,tmp.matrix);
+   grove.setColorAt(i,new T.Color().setScalar(.45+random()*.74));
+ });
+ grove.receiveShadow=true;grove.castShadow=true;outdoor.add(grove);
+ return {turf,windows,leaves,leafGeom,grove};
 }
