@@ -1,3 +1,5 @@
+import {makeFit,windowSofa} from './fit-scene.js';
+import {layout} from './fit.js';
 import {governor,scale,StillTour} from './motion.js';
 import {lightVolume} from './light-volume.js';
 import {guidedFrame} from './guide.js';
@@ -14,7 +16,7 @@ const DEG=Math.PI/180;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const mix=(a,b,f)=>a+(b-a)*f;
 const lerpPose=(a,b,f)=>a.map((v,i)=>i===3?v+(((b[i]-v+540)%360)-180)*f:mix(v,b[i],f));
-const obstacle=o=>[o.x,o.z,...(Math.abs(Math.sin(o.yaw||0))>.52?[o.d,o.w]:[o.w,o.d])];
+const obstacle=o=>o.rect||[o.x,o.z,...(Math.abs(Math.sin(o.yaw||0))>.52?[o.d,o.w]:[o.w,o.d])];
 function combine(group){
   group.updateWorldMatrix(true,true);
   const inv=group.matrixWorld.clone().invert(),byMaterial=new Map();
@@ -101,7 +103,7 @@ export class Space {
    }else if(this.local){
      this.model=await loadModel(this.scene,this.k,progress);
    }else{
-     this.model=makeDemo(this.scene,this.k,this.rig);
+     this.model=this.hooks.fit?makeFit(this.scene,this.k,this.rig,this.hooks.fit,this.hooks.views):makeDemo(this.scene,this.k,this.rig);
      const groups=this.scene.children.filter(o=>o.isGroup);
      this.bake=lightVolume(this.scene);
      groups.forEach(combine);
@@ -148,24 +150,39 @@ export class Space {
    const {slot,variants,base}=item;
    if(index!=='off'&&!(index===-1&&base)&&!(Number.isInteger(index)&&choices[slot.type][index]))index=base?-1:0;
    if(index!=='off'&&!variants.has(index)){
-     const object=buildItem(this.k,this.scene,slot,index);
+     const object=slot.compact?windowSofa(this.k,this.scene,slot):buildItem(this.k,this.scene,slot,index);
      this.bake?.attach(object);
      combine(object);
      this.model.decorate?.(object);variants.set(index,object);
    }
    for(const [key,g] of variants){g.visible=index===key;g.userData.slot=id;}
-   this.dress[id]=index;
+   this.dress[id]=index;this.needsLayout=true;
    if(update){this.collision();this.shadows=this.dirty=true;}
  }
  setDress(next){
    for(const [id,item] of this.items){const n=next[id]??(item.base?-1:0);if(n!==this.dress[id])this.furniture(id,n,false);}
    this.collision();this.shadows=this.dirty=true;
  }
+ arrange(){
+   if(!this.model.room||!this.needsLayout)return;
+   this.needsLayout=false;
+   const fitted=layout(this.model.room,this.dress);
+   for(const slot of fitted.slots){
+    const item=this.items.get(slot.id);
+    Object.assign(item.slot,slot);
+    const obj=item.variants.get(this.dress[slot.id]);
+    if(!obj)continue;
+    obj.visible=!slot.out;
+    obj.position.set(slot.x,0,slot.z);
+    obj.rotation.y=slot.yaw;
+   }
+ }
  collision(){
+   this.arrange();
    this.endTour();
    const nav=this.model.nav;
-   nav.block(this.model.slots.filter(o=>o.type!=='rug'&&this.dress[o.id]!=='off').map(obstacle));
-   this.goal=[];this.mapBase=null;
+   nav.block(this.model.slots.filter(o=>!o.out&&o.type!=='rug'&&this.dress[o.id]!=='off').map(obstacle));
+   this.goal=[];this.mapBase=null;this.clipOrigin=null;
    if(this.walking&&!nav.free(this.pose[0],this.pose[2])){
      const safe=nav.near(this.pose[0],this.pose[2],3);
      if(safe){this.pose[0]=safe[0];this.pose[2]=safe[1];}else this.zoomTo(0);
@@ -189,12 +206,12 @@ export class Space {
  zoomTo(index){
    const pos=this.model.views[index]?.pose;if(!pos)return;
    this.guided(false);this.halt();
-   this.pose=[...pos];const safe=this.model.nav.near(pos[0],pos[2],1.3);
+   this.pose=[...pos];const safe=this.model.nav.near(pos[0],pos[2],this.model.room?12:1.3);
    if(safe){this.pose[0]=safe[0];this.pose[2]=safe[1];}
    this.dirty=true;this.updateRoom(true);
  }
  focus(id){
-   const slot=this.items.get(id)?.slot;if(!slot)return;
+   const slot=this.items.get(id)?.slot;if(!slot||slot.out)return;
    const p=this.pose,dist=Math.hypot(slot.x-p[0],slot.z-p[2]);
    const direction=Math.atan2(slot.x-p[0],p[2]-slot.z);
    if(dist<3.25&&dist>1.98&&Math.cos(p[3]*DEG-direction)>.981&&this.visible(slot)){
@@ -221,6 +238,11 @@ export class Space {
  }
  clipPose(t){
    const end=Math.max(0,Math.min(1,t)),u=end*end*(3-2*end);
+   if(this.model.room){
+    const p=this.model.views[1].pose;
+    const q=this.clipOrigin??=this.model.nav.near(p[0],p[2],12);
+    return [q?.[0]??p[0],p[1],q?.[1]??p[2],(u-.5)*26,p[4]];
+   }
    if(this.model.imported){
     const p=this.model.views[0].pose;
     return [p[0],p[1],p[2],p[3]+(u-.5)*19,p[4]];
@@ -235,6 +257,7 @@ export class Space {
    this.tour.dispose();this.tour=null;this.dirty=true;
  }
  guided(on){
+   if(on&&this.model?.room)return;
    this.endTour();
    this.guideSeconds=0;this.caption='';this.hooks.caption('');
    this.guide=on;this.goal=[];this.guideAt=0;this.hooks.guide(on);
@@ -344,7 +367,7 @@ export class Space {
    const ray=this.pointerRay(e);
    const target=new T.Vector3();let nearest=5,id=null;
    for(const [key,{slot}] of this.items){
-     if(this.dress[key]==='off')continue;
+     if(slot.out||this.dress[key]==='off')continue;
      const [x,z,w,d]=obstacle(slot);
      const h=({sofa:.95,coffee:.56,rug:.032,chair:.96,dining:1,bed:.86})[slot.type];
      const bounds=new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2));
@@ -433,6 +456,7 @@ export class Space {
    this.draw();
  }
  draw(){
+   this.arrange();
    this.model.precipitation?.frame(this.weatherTime,this.renderer.getPixelRatio());
    const p=this.pose;this.camera.position.set(p[0],p[1]+this.bob,p[2]);
    this.camera.rotation.set(DEG*p[4],-DEG*p[3],0,'YXZ');

@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from visual import check_tour
+from fit_phone import check_fit
 from playwright.sync_api import sync_playwright
 
 engine = sys.argv[1]
@@ -162,6 +163,9 @@ def run(pw):
     assert page.inner_text('#options .active')=='Cognac'
     assert not errors, errors[:3]
     print('walk, sofa, undo, safe insets and restore passed')
+    tap('#restore')
+    check_fit(page, url)
+    assert not errors, errors[:3]
     tap('#more')
     page.set_input_files('#modelFile',dict(name='short.glb',mimeType='model/gltf-binary',buffer=b'bad'))
     page.wait_for_function("document.querySelector('#toast').textContent.includes('incomplete')")

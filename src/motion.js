@@ -43,7 +43,7 @@ export function crop(fov,aspect,width,height){
  return [(960-w)/2,(800-h)/2,w,h];
 }
 function baked(world,index,ctx){
- if(world.walking||world.lightKey!=='1:13'||Object.values(world.dress).some(v=>v!==0))return false;
+ if(world.model?.room||world.walking||world.lightKey!=='1:13'||Object.values(world.dress).some(v=>v!==0))return false;
  const image=opening?.[index],{width,height}=ctx.canvas;
  const rect=crop(world.camera.fov,world.camera.aspect,width,height);
  if(!rect||!image?.complete||!image.naturalWidth)return false;

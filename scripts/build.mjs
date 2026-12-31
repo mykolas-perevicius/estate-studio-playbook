@@ -12,7 +12,7 @@ const opening=await Promise.all(Array.from({length:4},async(_,i)=>
 const result=await build({define:{CEDAR_PREVIEWS:JSON.stringify(previews),CEDAR_OPENING:JSON.stringify(opening)},entryPoints:['src/main.js'],bundle:true,write:false,minify:true,format:'iife',target:'es2020',legalComments:'inline'});
 const read=path=>readFile(path,'utf8');
 const html=await read('src/page.html');
-const css=(await transform(await read('src/style.css')+await read('src/compare.css')+await read('src/phone.css'),{loader:'css',minify:true})).code;
+const css=(await transform(await read('src/style.css')+await read('src/compare.css')+await read('src/phone.css')+await read('src/fit.css'),{loader:'css',minify:true})).code;
 const code=result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
 const license=await read('node_modules/three/LICENSE');
 const file=html.replace('<!-- styles -->',()=>'<style>'+css+'</style>').replace('<!-- app -->',()=>'<script>/*!\\n'.replace('\\n','\n')+license+'*/\n'+code+'</script>');
